@@ -199,3 +199,172 @@ def test_search_speaks_the_librarys_grammar(paired):
     assert [i["title"] for i in r["items"]] == ["desk.jpg"]
     r = client.get("/lucent/v1/media?q=album:berlin%20is:featured", headers=bearer(fake)).json()
     assert r["total"] >= 1 and all(i["album"].startswith("berlin") for i in r["items"])
+
+
+# ----- the settings in place (section kind "form") ---------------------------
+def _page(client, fake, path):
+    return client.get(f"/lucent/v1/pages/{path}", headers=bearer(fake)).json()
+
+
+def test_an_album_tab_is_a_form_in_groups_with_the_dialog_as_fallback(paired):
+    fake, client = paired
+    pg = _page(client, fake, "alben?v_album=berlin")
+    form = next(s for s in pg["sections"] if s["kind"] == "form")
+    assert form["action"] == "cfg" and form["filter"] is True
+    fields = {f["name"]: f for g in form["groups"] for f in g["fields"]}
+    assert fields["_keys"]["type"] == "hidden" and fields["album"]["value"] == "berlin"
+    # a yes/no is a segmented choice, with its key, its help and whether it is set
+    assert fields["showcase"]["type"] == "choice" and fields["showcase"]["key"] == "showcase"
+    assert fields["showcase"]["help"] and "set" in fields["showcase"]
+    assert [g["title"] for g in form["groups"]][:2] == ["Das Album", "Diashow und Ordnung"]
+    # an older Lucent draws the values and the dialog instead
+    assert form["items"] and form["actions"][0]["id"] == "cfg"
+
+
+def test_saving_writes_only_what_changed_and_names_it(paired, keep_tech):
+    fake, client = paired
+    do(client, fake, "alben", "cfg", {"album": "tech", "_keys": "name,showcase", "name": "Tech", "showcase": "yes"})
+    path = settings.photos_dir / "tech" / ".album" / "album.cfg"
+    path.write_text(path.read_text().replace("showcase = true", "showcase = yes"))
+    before = path.read_text()
+    # the whole tab comes back; "yes" in the file and "true" from the form are the same
+    r = do(client, fake, "alben", "cfg", {"album": "tech", "_keys": "name,showcase,loc",
+                                           "name": "Tech", "showcase": "true", "loc": ""})
+    assert r.json()["notice"] == "Nichts geändert."
+    assert path.read_text() == before
+    r = do(client, fake, "alben", "cfg", {"album": "tech", "_keys": "name,showcase,loc",
+                                           "name": "Tech", "showcase": "true", "loc": "Wien"})
+    assert r.json()["notice"].startswith("Gespeichert: Ort")
+    assert "showcase = yes" in path.read_text() and "loc = Wien" in path.read_text()
+
+
+def test_the_text_tab_saves_every_language_in_one_go(paired, keep_tech):
+    fake, client = paired
+    pg = _page(client, fake, "alben?v_album=tech&v_tab=text")
+    form = next(s for s in pg["sections"] if s["kind"] == "form")
+    assert form["action"] == "desc_all" and form["replaces"] == ["desc"]
+    r = do(client, fake, "alben", "desc_all", {"album": "tech", "text_de": "Ein Tisch.", "text_en": "", "text_jp": ""})
+    assert r.json()["notice"] == "Gespeichert: Deutsch."
+    assert (settings.photos_dir / "tech" / ".album" / "album_de.md").read_text().strip() == "Ein Tisch."
+    r = do(client, fake, "alben", "desc_all", {"album": "tech", "text_de": "Ein Tisch.", "text_en": "", "text_jp": ""})
+    assert r.json()["notice"] == "Nichts geändert."
+
+
+def test_the_album_list_has_covers_a_search_and_orders(paired):
+    fake, client = paired
+    pg = _page(client, fake, "alben")
+    assert pg["search"]["name"] == "find"
+    assert [c["name"] for c in pg["choose"]] == ["filter", "order"]
+    rows = pg["sections"][0]["items"]
+    assert any(r.get("thumb", "").startswith("tr/") for r in rows)
+    found = _page(client, fake, "alben?v_find=mit")["sections"][0]
+    assert [r["title"] for r in found["items"]] == ["mitte"] and found["kind"] == "rows"
+    most = _page(client, fake, "alben?v_order=fotos")["sections"][0]["items"]
+    counts = [int(r["meta"].split()[0]) for r in most]
+    assert counts == sorted(counts, reverse=True)
+
+
+def test_a_photo_list_brings_its_side_list_and_an_order(paired):
+    fake, client = paired
+    m = client.get("/lucent/v1/manifest", headers=bearer(fake)).json()
+    assert [s["id"] for s in m["media"]["sorts"]][:2] == ["neu", "alt"]
+    r = client.get("/lucent/v1/media?album=berlin&sort=name", headers=bearer(fake)).json()
+    names = [i["title"] for i in r["items"]]
+    assert names == sorted(names, key=str.lower) and r["sort"] == "name"
+    facets = {f["key"]: f for f in r["facets"]}
+    assert "tag" in facets and facets["tag"]["values"][0]["q"].startswith("album:berlin")
+    # an album one level down, as a search that takes the album's place
+    sub = facets["album"]["values"][0]
+    assert sub["value"] == "berlin/mitte" and sub["q"] == "album:berlin/mitte"
+    on = client.get(f"/lucent/v1/media?q={sub['q']}", headers=bearer(fake)).json()
+    assert on["total"] == 2
+
+
+def _page(client, fake, path):
+    return client.get(f"/lucent/v1/pages/{path}", headers=bearer(fake)).json()
+
+
+def test_a_running_scan_is_followed_with_its_progress(paired, monkeypatch):
+    """While the indexer works, System and the overview show how far it is and
+    ask Lucent to read them again; at rest they ask nothing."""
+    from aperture import control, ops
+    fake, client = paired
+    monkeypatch.setattr(control, "pending_scan_request", lambda: None)   # nothing waiting in the channel
+    monkeypatch.setattr(control, "pending_jobs", lambda: [])
+    real = ops.status
+    st = real()
+    busy = dict(st, live=True, paused=False, server=dict(st.get("server") or {}, scanning=True,
+                progress={"phase": "photos", "done": 30, "total": 120, "current": "tech/a.jpg"},
+                job=None, pending_jobs=[{"kind": "rebuild", "by": "lucya"}]))
+    monkeypatch.setattr(ops, "status", lambda: busy)
+    for path in ("system", "uebersicht"):
+        pg = _page(client, fake, path)
+        assert pg["follow"] == 3
+        run = next(s for s in pg["sections"] if s["id"] == "running")
+        assert run["items"][0]["display"] == "25 %" and "tech/a.jpg" in run["items"][0]["note"]
+        assert run["items"][1]["display"] == "wartet"
+    sysp = _page(client, fake, "system")
+    assert sysp["sections"][1]["items"][0] == {"label": "Indexer", "value": "scannt", "tone": "acc"}
+    monkeypatch.setattr(ops, "status", lambda: dict(st, live=True, paused=False,
+                                                    server={"scanning": False, "last_scan": {
+                                                        "trigger": "periodic", "seconds": 4, "finished_at": 1,
+                                                        "result": {"indexed": 3, "failed": 1}}}))
+    pg = _page(client, fake, "system")
+    assert "follow" not in pg and not any(s["id"] == "running" for s in pg["sections"])
+    kv = {i["label"]: i for i in next(s for s in pg["sections"] if s["id"] == "state")["items"]}
+    assert kv["Ergebnis"]["value"] == "3 gelesen · 1 nicht lesbar" and kv["Ergebnis"]["tone"] == "warn"
+    assert "regelmäßig" in kv["Letzter Scan"]["value"]
+
+
+def test_pause_or_resume_whichever_fits(paired, monkeypatch):
+    from aperture import ops
+    fake, client = paired
+    st = ops.status()
+    monkeypatch.setattr(ops, "status", lambda: dict(st, live=True, paused=True, pause={"reason": "Umzug", "by": "x"}))
+    ids = [a["id"] for a in _page(client, fake, "system")["actions"]]
+    assert "resume" in ids and "pause" not in ids
+    monkeypatch.setattr(ops, "status", lambda: dict(st, live=True, paused=False, pause=None))
+    ids = [a["id"] for a in _page(client, fake, "system")["actions"]]
+    assert "pause" in ids and "resume" not in ids
+
+
+def test_a_check_shows_its_result_and_fixes_in_one_go(paired, monkeypatch):
+    from aperture import ops
+    fake, client = paired
+    r = do(client, fake, "system", "doctor", {"album": "tech"}).json()
+    assert r["view"] == {"run": "1", "album": "tech"}
+    monkeypatch.setattr(ops, "doctor", lambda album, limit_slow=50: {
+        "photos_on_disk": 3, "rows": 2, "total": 2,
+        "problems": {"unindexed": [{"rel_path": "tech/n.jpg"}], "orphan_derivative": [{"rel_path": "x.webp"}]}})
+    pg = _page(client, fake, "system?v_tab=pruefung&v_run=1&v_album=tech")
+    fix = next(a for a in pg["actions"] if a["id"] == "fix_all")
+    assert fix["values"]["fixes"] == "scan,prune" and fix["danger"]
+    seen = []
+    monkeypatch.setattr(ops, "request_scan", lambda **kw: seen.append(("scan", kw.get("album"))) or {"id": "s"})
+    monkeypatch.setattr(ops, "request_job", lambda kind, **kw: seen.append((kind, kw.get("album"))) or
+                        {"id": "j", "params": {}})
+    out = do(client, fake, "system", "fix_all", fix["values"]).json()
+    assert seen == [("scan", "tech"), ("prune", None)] and out["view"] == {"run": ""}
+    assert do(client, fake, "system", "fix_all", {"fixes": "gps_strip"}).status_code == 422
+
+
+def test_the_activity_can_be_searched(paired, keep_tech):
+    fake, client = paired
+    do(client, fake, "alben", "cfg", {"album": "tech", "_keys": "title", "title": "Technik Suchprobe"})
+    pg = _page(client, fake, "system?v_tab=aktivitaet&v_find=tech")
+    assert pg["search"]["name"] == "find" and pg["search"]["value"] == "tech"
+    rows = pg["sections"][0]["items"]
+    assert rows and all("tech" in (r["title"] + r["sub"] + str(r.get("facts"))).lower() for r in rows)
+    assert _page(client, fake, "system?v_tab=aktivitaet&v_find=gibtsnichtxyz")["sections"][0]["items"] == []
+
+
+def test_a_cover_is_picked_from_pictures_not_file_names(paired):
+    fake, client = paired
+    pg = _page(client, fake, "alben?v_album=berlin&v_tab=fotos")
+    form = next(s for s in pg["sections"] if s.get("kind") == "form")
+    cover = next(f for g in form["groups"] for f in g["fields"] if f["name"] == "cover")
+    assert cover["type"] == "photo" and cover["options"][0]["value"] == ""
+    pics = [o for o in cover["options"] if o["value"]]
+    assert pics and all(o["src"].startswith("tr/berlin/") for o in pics)
+    r = client.get(f"/lucent/v1/pages/alben/file/{pics[0]['src']}", headers=bearer(fake))
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/")

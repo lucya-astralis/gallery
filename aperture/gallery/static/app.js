@@ -89,6 +89,8 @@ const TXT = UI_STRINGS[UI_LANG] || UI_STRINGS.en;
   // reload only on a real mismatch, so bfcache stays fast otherwise.
   window.addEventListener('pageshow', (e) => {
     if (!e.persisted) return;
+    // no selector: gallery.cfg pins one language and ignores the cookie
+    if (!document.querySelector('.nav__lang-opt')) return;
     const m = document.cookie.match(/(?:^|;\s*)lang=(en|de|jp)\b/);
     if (!m) return;
     const want = m[1] === 'jp' ? 'ja' : m[1];

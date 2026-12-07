@@ -92,6 +92,8 @@ def _api_lang(request: Request, lang: str | None = None) -> str:
     """An explicit `lang=` wins over the visitor's cookie/Accept-Language, so
     an embedder can pin the language it wants without setting cookies."""
     code = (lang or "").strip().lower()
+    if not config.site_translations():
+        return config.site_language()
     return code if code in i18n.LANGS else context.request_lang(request)
 
 

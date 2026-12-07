@@ -204,6 +204,7 @@ def manifest(request: Request):
             "offers": ["media"], "media": {"browse": True, "writes": [] if settings.console_read_only else ["tags", "albums", "links"],
                       "langs": _langs(), "actions": True, "album_page": "alben",
                       "search_hint": "is:untagged camera:fuji date:2025 tag:berlin",
+                      "sorts": [{"id": k, "label": v[0]} for k, v in SORTS.items()],
                       "bulk": [] if settings.console_read_only else _pages().BULK},
             "pages": _pages().PAGES,
             "events": {"emits": ["media.tag_added", "media.tag_removed"]},
@@ -286,8 +287,80 @@ def _search(base: str, q: str) -> tuple[str, list]:
     return base + " WHERE " + (" AND ".join(parts) or "0"), args
 
 
+# the orders a photo list may come in (manifest media.sorts)
+SORTS = {"neu": ("Neueste", "i.taken_at IS NULL, i.taken_at DESC, i.id DESC"),
+         "alt": ("Älteste", "i.taken_at IS NULL, i.taken_at ASC, i.id ASC"),
+         "name": ("Name", "i.filename COLLATE NOCASE, i.id"),
+         "album": ("Album", "i.album COLLATE NOCASE, i.taken_at, i.id")}
+
+
+def _tokens(q: str) -> list[str]:
+    return re.findall(r'(?:[^\s"]+:"[^"]*"|"[^"]*"|\S+)', q)
+
+
+def _q_token(key: str, value: str) -> str:
+    return f'{key}:"{value}"' if re.search(r'[\s"]', value) else f"{key}:{value}"
+
+
+def _facets(sql: str, args: list, q: str, album: str) -> list[dict]:
+    """What the photos of a list have in common, as the Library's side list
+    has it: their albums, tags, years and cameras, each value with its count
+    and the search with it added, or taken off when it is already in it."""
+    from .. import db
+    c = db.conn()
+    have = _tokens(q)
+    base = " ".join(have) if have else (_q_token("album", album) if album else "")
+    sub = f"SELECT id FROM ({sql})"
+
+    def value(key, raw, label, n):
+        tok = _q_token(key, raw)
+        on = tok.lower() in (t.lower() for t in have)
+        if on:
+            nq = " ".join(t for t in have if t.lower() != tok.lower())
+        elif key == "album":     # one album at a time: the new one takes the old one's place
+            nq = " ".join([t for t in base.split(" ") if t and not t.lower().startswith("album:")] + [tok])
+        else:
+            nq = (base + " " + tok).strip()
+        return {"value": raw, "label": label, "count": n, "q": nq or _q_token("album", album), "on": on}
+
+    out = []
+    # albums one level below the album looked at, or the top level
+    depth = album.count("/") + 1 if album else 0
+    rows = c.execute(f"SELECT album, COUNT(*) AS n FROM images WHERE id IN ({sub}) GROUP BY album", args).fetchall()
+    tally: dict[str, int] = {}
+    for r in rows:
+        parts = r["album"].split("/")
+        if len(parts) <= depth:
+            continue
+        key = "/".join(parts[:depth + 1])
+        tally[key] = tally.get(key, 0) + r["n"]
+    whole = sum(r["n"] for r in rows)
+    # worth showing only where it narrows: more than one, or one that holds part
+    if len(tally) > 1 or (tally and sum(tally.values()) < whole):
+        out.append({"key": "album", "label": "Album", "values": [
+            value("album", k, k.rsplit("/", 1)[-1], n) for k, n in sorted(tally.items(), key=lambda kv: -kv[1])[:12]]})
+    tags = c.execute("SELECT t.name, COUNT(*) AS n FROM image_tags x JOIN tags t ON t.id = x.tag_id "
+                     f"WHERE x.image_id IN ({sub}) GROUP BY t.name ORDER BY n DESC, t.name LIMIT 12", args).fetchall()
+    untagged = c.execute(f"SELECT COUNT(*) FROM images i WHERE i.id IN ({sub}) AND {_IS['untagged']}", args).fetchone()[0]
+    tag_values = [value("tag", r["name"], r["name"], r["n"]) for r in tags]
+    if untagged:
+        tag_values.insert(0, value("is", "untagged", "ohne Tag", untagged))
+    if tag_values:
+        out.append({"key": "tag", "label": "Tags", "values": tag_values})
+    years = c.execute(f"SELECT substr(taken_at, 1, 4) AS y, COUNT(*) AS n FROM images WHERE id IN ({sub}) "
+                      "AND taken_at IS NOT NULL GROUP BY y ORDER BY y DESC", args).fetchall()
+    if len(years) > 1:
+        out.append({"key": "date", "label": "Jahr", "values": [value("date", r["y"], r["y"], r["n"]) for r in years[:10]]})
+    cams = c.execute(f"SELECT camera, COUNT(*) AS n FROM images WHERE id IN ({sub}) AND coalesce(camera, '') != '' "
+                     "GROUP BY camera ORDER BY n DESC LIMIT 8", args).fetchall()
+    if len(cams) > 1:
+        out.append({"key": "camera", "label": "Kamera", "values": [value("camera", r["camera"], r["camera"], r["n"]) for r in cams]})
+    return out
+
+
 @router.get("/lucent/v1/media")
-def media(request: Request, ref: str = "", album: str = "", q: str = "", offset: int = 0, limit: int = MEDIA_LIMIT):
+def media(request: Request, ref: str = "", album: str = "", q: str = "", offset: int = 0, limit: int = MEDIA_LIMIT,
+          sort: str = ""):
     """Photos for a reference (a tag, exactly), an album (with its sub-albums)
     or a search in names and tags. One of the three is required."""
     p = _require_lucent(request)
@@ -308,8 +381,15 @@ def media(request: Request, ref: str = "", album: str = "", q: str = "", offset:
         sql, args = _search(base, q)
     c = db.conn()
     total = c.execute(f"SELECT COUNT(*) FROM ({sql})", args).fetchone()[0]
-    rows = c.execute(sql + " ORDER BY i.taken_at DESC, i.id DESC LIMIT ? OFFSET ?", (*args, limit, offset)).fetchall()
-    return {"ref": ref, "album": album, "q": q, "total": total, "items": [_item(r, p["ui_url"]) for r in rows]}
+    sort = sort if sort in SORTS else "neu"
+    rows = c.execute(sql + f" ORDER BY {SORTS[sort][1]} LIMIT ? OFFSET ?", (*args, limit, offset)).fetchall()
+    try:
+        facets = _facets(sql, args, q, album) if not ref else []
+    except Exception:          # a list without its side list is still a list
+        log.exception("media facets")
+        facets = []
+    return {"ref": ref, "album": album, "q": q, "total": total, "sort": sort,
+            "items": [_item(r, p["ui_url"]) for r in rows], "facets": facets}
 
 
 @router.get("/lucent/v1/media/albums")

@@ -217,6 +217,10 @@ KEY_SPEC: dict[str, dict] = {
     "site_desc_en": {"type": "text", "joined": True},
     "site_desc_de": {"type": "text", "joined": True},
     "site_desc_jp": {"type": "text", "joined": True},
+    # gallery.cfg — the language the public gallery speaks. `translations =
+    # off` pins every page to `language` and takes the selector away.
+    "language": {"type": "choice", "choices": LANGS},
+    "translations": {"type": "bool_off"},
     "logo": {"type": "brand_asset", "exts": sorted(BRAND_EXTS)},
     "favicon": {"type": "brand_asset", "exts": sorted(BRAND_EXTS)},
     "operator": {"type": "text", "joined": True},
@@ -242,6 +246,7 @@ GALLERY_KEYS = ["welcome", "welcome_desktop", "welcome_mobile", "album_order",
                 "wallpaper_tint", "wallpaper_dim",
                 "site_name", "site_sub", "site_hero", "site_desc",
                 "site_desc_en", "site_desc_de", "site_desc_jp",
+                "language", "translations",
                 "logo", "favicon", "operator", "operator_url", "operator_pfp",
                 "privacy_url", "imprint_url", "badges", "credit"]
 # The topics an editor shows a file's keys under -- Lucent's tabs for an album
@@ -255,7 +260,8 @@ ALBUM_TOPICS = {
 }
 GALLERY_TOPICS = {
     "identitaet": ["site_name", "site_sub", "site_hero", "site_desc", "site_desc_en",
-                   "site_desc_de", "site_desc_jp", "operator", "operator_url",
+                   "site_desc_de", "site_desc_jp", "language", "translations",
+                   "operator", "operator_url",
                    "operator_pfp", "logo", "favicon", "credit"],
     "aussehen": ["accent", "palette", "faces", "font", "font_scale", "wallpaper",
                  "wallpaper_mobile", "wallpaper_tint", "wallpaper_dim"],
@@ -328,6 +334,8 @@ HELP: dict[str, str] = {
     "site_desc_en": "English meta description. Overrides the shared one.",
     "site_desc_de": "German meta description. Overrides the shared one.",
     "site_desc_jp": "Japanese meta description. Overrides the shared one. Note the gallery ships a glyph SUBSET of its Japanese font — new kanji here need tools/build_jp_subset.py re-run and the font redeployed.",
+    "language": "The gallery's own language: what a first-time visitor gets when their browser asks for none of the three, and the only one when translations are off. Empty means English.",
+    "translations": "Hide the language selector on the public gallery. Every page, the API included, then speaks `language` only, whatever the visitor's browser or an old cookie asks for. Album texts follow: album_<language>.md, then album_en.md.",
     "logo": "The mark beside the wordmark, in the nav and the footer. Lives in .gallery/. Empty means the gallery's own neutral mark.",
     "favicon": "Browser tab icon. Lives in .gallery/. Empty means the logo doubles as one.",
     "operator": "Who is behind the archive — the name in the footer's operator card and its “about” link. Empty falls back to the site name.",

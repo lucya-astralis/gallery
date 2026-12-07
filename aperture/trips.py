@@ -80,6 +80,13 @@ TRIPS: dict[str, dict] = {
              "end": "2026-11-09T18:30:00", "lat": 26.2124, "lon": 127.6809,
              "flights": [("MM 511", "NRT", "16:25", "OKA", "19:55"),
                          ("MM 508", "OKA", "18:30", "NRT", "21:00")]},
+            # back to Kansai: a revisit, so the leg keeps its shape and dot
+            # and only the route there is added. Times are placeholders
+            # until the tickets are booked.
+            {"city": "Osaka", "jp": "大阪", "region": "Kansai", "region_jp": "関西",
+             "album": "kansai/osaka", "from": "Kanto",
+             "start": "2026-12-09T09:00:00", "arrive": "2026-12-09T12:00:00",
+             "end": "2026-12-14T17:00:00", "lat": 34.6937, "lon": 135.5023},
             {"city": "Sapporo", "jp": "札幌", "region": "Hokkaido", "region_jp": "北海道",
              "album": "hokkaido/sapporo", "from": "Kanto",
              "start": "2026-12-18T14:45:00", "arrive": "2026-12-18T16:35:00",

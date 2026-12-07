@@ -201,6 +201,21 @@ def site_faces() -> bool:
     return settings.nebula_faces
 
 
+def site_language() -> str:
+    """gallery.cfg `language`: the gallery's own language (i18n.LANGS) --
+    the fallback for a first visit, and the only language when translations
+    are off. Anything unknown is English."""
+    raw = (cfgio.first(gallery_config(), "language") or "").strip().lower()
+    return raw if raw in schema.LANGS else schema.LANGS[0]
+
+
+def site_translations() -> bool:
+    """gallery.cfg `translations`: False when it says off, which pins the
+    public gallery to site_language() and hides the selector."""
+    raw = (cfgio.first(gallery_config(), "translations") or "").strip().lower()
+    return raw not in cfgio.FALSE
+
+
 def gallery_meta_dir() -> Path | None:
     """photos/.gallery/, or None when the gallery keeps no assets of its own."""
     folder = settings.photos_dir / schema.GALLERY_META_DIR

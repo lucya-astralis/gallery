@@ -48,6 +48,10 @@ def photo_cache(v: str | None) -> dict:
 # per-language markdown files (album_en.md / album_de.md / album_jp.md,
 # see albums.album_description); UI strings come from i18n.py.
 def request_lang(request: Request) -> str:
+    # gallery.cfg `translations = off`: one language for everyone, whatever
+    # the cookie or the browser asks for
+    if not config.site_translations():
+        return config.site_language()
     cookie = (request.cookies.get("lang") or "").strip().lower()
     if cookie in i18n.LANGS:
         return cookie
@@ -60,7 +64,7 @@ def request_lang(request: Request) -> str:
             return "jp"
         if code == "en":
             return "en"
-    return i18n.DEFAULT_LANG
+    return config.site_language()
 
 
 def _i18n_context(request: Request) -> dict:
@@ -76,10 +80,11 @@ def _i18n_context(request: Request) -> dict:
         "theme": ground,
         "theme_next": {"system": "light", "light": "dark", "dark": "system"}[ground],
         "html_lang": i18n.HTML_LANG[lang],
+        # empty when gallery.cfg turns translations off: no selector at all
         "langs": [
             {"code": code, "label": i18n.LANG_LABELS[code], "active": code == lang}
             for code in i18n.LANGS
-        ],
+        ] if config.site_translations() else [],
         "t": partial(i18n.t, lang),
         "month_label": partial(i18n.month_label, lang),
         "date_label": partial(i18n.date_label, lang),

@@ -73,6 +73,35 @@ KEY_LABELS = {
     "logo": "Logo", "favicon": "Favicon", "operator": "Betreiber", "operator_url": "Betreiber-Link",
     "operator_pfp": "Betreiber-Bild", "privacy_url": "Datenschutz-Link", "imprint_url": "Impressum-Link",
     "badges": "Buttons im Footer", "credit": "Urheber (EXIF)",
+    "language": "Sprache", "translations": "Übersetzungen",
+}
+
+# The groups a tab's keys stand in on Lucent's settings form, as the
+# console's editor groups them. A key no group names lands in "Weitere".
+ALBUM_GROUPS = {
+    "details": [("Das Album", "Wie es heißt und was der Ordner für die Galerie ist.",
+                 ["name", "collection", "showcase", "unlisted"]),
+                ("Diashow und Ordnung", "Was oben läuft und in welcher Reihenfolge die Fotos stehen.",
+                 ["reel", "sort", "effect"]),
+                ("Text und Angaben", "Was unter dem Titel steht.", ["tags", "loc", "stat", "stats"])],
+    "fotos": [("Fotos", "Titelbild, hervorgehobene Fotos und eine eigene Reihenfolge. "
+                        "Ein Pfad je Zeile, relativ zum Album.", ["cover", "featured", "order"])],
+    "aussehen": [("Farbe und Zeichen", "Die eigene Farbe des Albums, sein Icon und die Schrift seines Titels.",
+                  ["accent", "icon", "font", "font_scale"]),
+                 ("Hintergrund", "Was hinter den Seiten des Albums liegt.",
+                  ["wallpaper", "wallpaper_mobile", "wallpaper_tint", "wallpaper_dim"])],
+}
+SITE_GROUPS = {
+    "identitaet": [("Name", "Die Wortmarke und das große Wort der Startseite.", ["site_name", "site_sub", "site_hero"]),
+                   ("Sprache", "Welche Sprache die Galerie spricht, und ob Besucher wählen dürfen.",
+                    ["language", "translations"]),
+                   ("Beschreibung", "Was Linkvorschauen über die Galerie sagen.",
+                    ["site_desc", "site_desc_en", "site_desc_de", "site_desc_jp"]),
+                   ("Betreiber", "Wer hinter dem Archiv steht.", ["operator", "operator_url", "operator_pfp", "credit"]),
+                   ("Zeichen", "Logo und Favicon aus .gallery/.", ["logo", "favicon"])],
+    "aussehen": [("Farbe", None, ["accent", "palette", "faces"]),
+                 ("Schrift", None, ["font", "font_scale"]),
+                 ("Hintergrund", None, ["wallpaper", "wallpaper_mobile", "wallpaper_tint", "wallpaper_dim"])],
 }
 
 ALBUM_TABS = [
@@ -258,6 +287,56 @@ def _field(key: str, values: dict, gallery: bool, assets: list[dict], photos: li
     return f
 
 
+def _inline(key: str, values: dict, gallery: bool, assets: list[dict], photos: list[str], base: str = "") -> dict:
+    """A key as a row of Lucent's settings form (section kind "form"): a
+    few choices as a segmented control, a colour with its picker, the key and
+    its help beside it, and whether the file sets it."""
+    f = _field(key, values, gallery, assets, photos)
+    spec = _spec(key, gallery)
+    t = spec.get("type")
+    f["key"] = key
+    f["help"] = _help(key, gallery)
+    f["set"] = key in values
+    opts = f.get("options") or []
+    if t in ("bool", "bool_off") or (t == "choice" and len(opts) <= 5):
+        f["type"] = "choice"
+    elif t == "color":
+        f["type"] = "color"
+    elif t == "photo":
+        # pictures to pick from, never a list of file names: the newest first
+        f["type"] = "photo"
+        f["options"] = [{"value": "", "label": "automatisch (neuestes Foto)"}] + [
+            {"value": o["value"], "label": o["label"], "src": "tr/" + quote(base + o["value"]) if o["value"] in photos else None}
+            for o in opts if o["value"]]
+    if f.get("type") == "textarea":
+        f["rows"] = 4 if spec.get("type") != "album_list" else 8
+    return f
+
+
+def _form_section(id_: str, title: str, groups_def, keys: list[str], values: dict, gallery: bool,
+                  assets: list[dict], photos: list[str], hidden: list[dict], fallback: list[dict],
+                  base: str = "") -> dict:
+    """One tab of a cfg as a form Lucent draws in place. `items` and the
+    dialog in `actions` are what an older Lucent, which does not know the
+    kind, falls back to."""
+    groups, placed = [], set()
+    for title_, lead, gkeys in groups_def or [(None, None, keys)]:
+        gk = [k for k in gkeys if k in keys]
+        placed.update(gk)
+        if gk:
+            groups.append({"title": title_ or "", "lead": lead,
+                           "fields": [_inline(k, values, gallery, assets, photos, base) for k in gk]})
+    rest = [k for k in keys if k not in placed]
+    if rest:
+        groups.append({"title": "Weitere", "fields": [_inline(k, values, gallery, assets, photos, base) for k in rest]})
+    if groups:
+        groups[0]["fields"] = hidden + groups[0]["fields"]
+    return {"id": id_, "title": title, "kind": "form", "action": "cfg", "filter": True,
+            "groups": groups,
+            "note": "Kommentare und unberührte Schlüssel bleiben beim Speichern erhalten.",
+            "items": _kv_values(keys, values, gallery), "actions": fallback}
+
+
 def _kv_values(keys: list[str], values: dict, gallery: bool) -> list[dict]:
     out = []
     for key in keys:
@@ -268,6 +347,23 @@ def _kv_values(keys: list[str], values: dict, gallery: bool) -> list[dict]:
             v = f"{n} Einträge" if n > 1 else v
         out.append({"label": _label(key), "value": v or "–", **({"tone": "acc"} if key in values else {})})
     return out
+
+
+def _canon(key: str, raw: str, gallery: bool) -> str:
+    """A key's form value as one spelling, so "yes" in the file and "true"
+    from the form count as the same and only real changes are written."""
+    spec = _spec(key, gallery)
+    raw = (raw or "").replace("\r\n", "\n").strip()
+    low = raw.lower()
+    if spec.get("type") == "bool":
+        return "true" if low in cfgio.TRUE else "false" if low in cfgio.FALSE else raw
+    if spec.get("type") == "bool_off":
+        return "off" if low in cfgio.FALSE else ""
+    if _is_lines(spec):
+        return "\n".join(l.strip() for l in raw.split("\n") if l.strip())
+    if spec.get("type") == "list":
+        return ", ".join(p.strip() for p in raw.replace("\n", ",").split(",") if p.strip())
+    return raw
 
 
 def _updates(keys: list[str], form: dict, gallery: bool) -> dict:
@@ -415,10 +511,11 @@ JOB_LABELS = {"rebuild": "Vorschaubilder bauen", "prune": "Übrige Vorschaubilde
 
 
 # ----- what a page looks like --------------------------------------------------
-def _albums_rows(filter_: str, find: str) -> tuple[list[dict], dict]:
+def _albums_rows(filter_: str, find: str, order: str = "") -> tuple[list[dict], dict]:
+    from .. import albums as _albums
     a = _app()
     lib = a.lib
-    rows, counts = [], {"alle": 0, "ohne_text": 0, "probleme": 0}
+    rows, counts = [], {"alle": 0, "ohne_text": 0, "probleme": 0, "ohne_cfg": 0}
     try:
         index = {r["album"]: r["photos"] for r in reports.albums_report()["albums"]}
     except Exception:
@@ -430,11 +527,14 @@ def _albums_rows(filter_: str, find: str) -> tuple[list[dict], dict]:
         counts["alle"] += 1
         counts["ohne_text"] += 0 if (langs and has_cfg) else 1
         counts["probleme"] += 1 if issues else 0
+        counts["ohne_cfg"] += 0 if has_cfg else 1
         if filter_ == "ohne_text" and langs and has_cfg:
             continue
         if filter_ == "probleme" and not issues:
             continue
-        if find and find.lower() not in album.lower():
+        if filter_ == "ohne_cfg" and has_cfg:
+            continue
+        if find and not all(w in album.lower() for w in find.lower().split()):
             continue
         badges = []
         if has_cfg:
@@ -446,9 +546,31 @@ def _albums_rows(filter_: str, find: str) -> tuple[list[dict], dict]:
         if issues:
             badges.append({"label": f"{len(issues)} Hinweis(e)", "tone": _issue_level(issues[0])})
         depth = album.count("/")
-        rows.append({"title": album.rsplit("/", 1)[-1], "sub": album if depth else None, "depth": depth,
-                     "badges": badges, "meta": f"{index.get(album, 0)} Fotos",
-                     "go": _go("alben", album=album)})
+        flat = bool(find) or order in ("az", "fotos")
+        try:
+            cover = _albums.album_cover_rel(album)
+        except Exception:
+            cover = None
+        n = index.get(album, 0)
+        row = {"title": album.rsplit("/", 1)[-1], "sub": album if (depth or flat) else None,
+               "badges": badges, "meta": f"{n} Foto" if n == 1 else f"{n} Fotos",
+               "go": _go("alben", album=album), "_n": n, "_key": album.lower()}
+        if not flat:
+            row["depth"] = depth
+        if cover:
+            row["thumb"] = f"tr/{cover}"
+        if not _ro():
+            row["actions"] = [
+                _act("scan_album", "Scannen", icon="clock", values={"album": album}),
+                _act("rebuild_album", "Vorschaubilder bauen", icon="image", values={"album": album}),
+            ]
+        rows.append(row)
+    if order == "az":
+        rows.sort(key=lambda r: r["_key"].rsplit("/", 1)[-1])
+    elif order == "fotos":
+        rows.sort(key=lambda r: -r["_n"])
+    for r in rows:
+        r.pop("_n"); r.pop("_key")
     return rows, counts
 
 
@@ -456,9 +578,10 @@ def page_alben(view: dict) -> dict:
     album = view.get("album", "").strip().strip("/")
     if album:
         return _album_page(album, view)
-    filter_ = view.get("filter") if view.get("filter") in ("ohne_text", "probleme") else ""
-    find = view.get("find", "")[:80]
-    rows, counts = _albums_rows(filter_, find)
+    filter_ = view.get("filter") if view.get("filter") in ("ohne_text", "probleme", "ohne_cfg") else ""
+    find = view.get("find", "")[:80].strip()
+    order = view.get("order") if view.get("order") in ("az", "fotos") else ""
+    rows, counts = _albums_rows(filter_, find, order)
     keys = [{"value": k, "label": f"{_label(k)} ({k})"} for k in schema.ALBUM_KEYS]
     actions = [] if _ro() else [
         _act("bulk", "Einen Schlüssel auf vielen Alben setzen", icon="list", fields=[
@@ -477,10 +600,16 @@ def page_alben(view: dict) -> dict:
         "choose": [{"name": "filter", "label": "Zeigen", "value": filter_, "options": [
             {"value": "", "label": "Alle", "count": counts["alle"]},
             {"value": "ohne_text", "label": "Ohne Text", "count": counts["ohne_text"]},
-            {"value": "probleme", "label": "Mit Hinweisen", "count": counts["probleme"]}]}],
+            {"value": "ohne_cfg", "label": "Ohne album.cfg", "count": counts["ohne_cfg"]},
+            {"value": "probleme", "label": "Mit Hinweisen", "count": counts["probleme"]}]},
+                   {"name": "order", "label": "Ordnung", "value": order, "options": [
+            {"value": "", "label": "Baum"}, {"value": "az", "label": "A–Z"},
+            {"value": "fotos", "label": "Meiste Fotos"}]}],
+        "search": {"name": "find", "label": "Alben filtern", "placeholder": "Alben filtern", "value": find},
         "actions": actions,
-        "sections": [{"id": "albums", "title": "Alben", "kind": "tree", "items": rows,
-                      "empty": "Hier ist nichts."}],
+        "sections": [{"id": "albums", "title": "Alben" if not find else f"Alben mit „{find}“",
+                      "meta": str(len(rows)), "kind": "tree" if not (find or order) else "rows", "items": rows,
+                      "empty": "Kein Album passt." if (find or filter_) else "Hier ist nichts."}],
     }
 
 
@@ -586,22 +715,33 @@ def _album_page(album: str, view: dict) -> dict:
     keys = next(k for t, _, k in ALBUM_TABS if t == tab)
     if keys:
         fields = [_field(k, values, False, assets, subs) for k in keys]
-        sections.append({"id": tab, "title": next(l for t, l, _ in ALBUM_TABS if t == tab), "kind": "kv",
-                         "items": _kv_values(keys, values, False),
-                         "actions": [] if ro else [_act("cfg", "Bearbeiten", icon="edit", submit="Speichern",
-                                                         fields=[_hidden("album", album), _hidden("_keys", ",".join(keys))] + fields)]})
+        hidden = [_hidden("album", album), _hidden("_keys", ",".join(keys))]
+        sections.append(_form_section(tab, next(l for t, l, _ in ALBUM_TABS if t == tab), ALBUM_GROUPS.get(tab),
+                                      keys, values, False, assets, subs, hidden,
+                                      [] if ro else [_act("cfg", "Bearbeiten", icon="edit", submit="Speichern",
+                                                          fields=hidden + fields)],
+                                      base=album.strip("/") + "/"))
     if tab == "fotos":
         sections += _album_photo_sections(album, values, own)
     elif tab == "text":
-        for lang in schema.LANGS:
-            text = lib.read_desc(album, lang)
-            sections.append({"id": f"text-{lang}", "title": LANG_NAMES.get(lang, lang), "kind": "text",
-                             "text": text or "(leer)", "meta": f"album_{lang}.md",
-                             "actions": [] if ro else [_act("desc", "Bearbeiten", icon="edit", submit="Speichern",
-                                                             values={"album": album, "lang": lang},
-                                                             fields=[{"name": "text", "label": f"Text ({lang})",
-                                                                      "type": "textarea", "rows": 14, "value": text,
-                                                                      "help": "Markdown. Leer gespeichert löscht die Datei."}])]})
+        texts = {lang: lib.read_desc(album, lang) for lang in schema.LANGS}
+        sections.append({"id": "text", "title": "Text über dem Album", "kind": "form", "action": "desc_all",
+                         "replaces": ["desc"],
+                         "note": "Markdown. Ein leer gespeicherter Text löscht seine Datei.",
+                         "groups": [{"title": "", "fields": [_hidden("album", album)] + [
+                             {"name": f"text_{lang}", "label": LANG_NAMES.get(lang, lang), "key": f"album_{lang}.md",
+                              "type": "textarea", "rows": 10, "value": texts[lang], "set": bool(texts[lang].strip()),
+                              "help": "Fehlt eine Sprache, zeigt die Galerie Englisch." if lang != "en" else
+                                      "Die Sprache, auf die alle anderen zurückfallen."}
+                             for lang in schema.LANGS]}],
+                         # what a Lucent that does not know a form section draws
+                         "text": "\n\n".join(f"[{l}]\n{texts[l] or '(leer)'}" for l in schema.LANGS),
+                         "actions": [] if ro else [
+                             _act("desc", f"{LANG_NAMES.get(l, l)} bearbeiten", icon="edit", submit="Speichern",
+                                  values={"album": album, "lang": l},
+                                  fields=[{"name": "text", "label": f"Text ({l})", "type": "textarea", "rows": 14,
+                                           "value": texts[l], "help": "Markdown. Leer gespeichert löscht die Datei."}])
+                             for l in schema.LANGS]})
     elif tab == "dateien":
         sections.append({"id": "files", "title": "Dateien in .album/", "kind": "rows",
                          "items": _assets_rows("album", album, assets, "alben"),
@@ -620,8 +760,12 @@ def _album_page(album: str, view: dict) -> dict:
         if cfg_path.is_file() and not ro:
             acts.append(_act("cfg_delete", "album.cfg löschen", danger=True, values={"album": album},
                              confirm="Das Album fällt auf die Voreinstellungen der Galerie zurück. Der Verlauf behält die Datei."))
-        sections.append({"id": "raw", "title": "album.cfg", "kind": "text", "text": text or "(gibt es noch nicht)",
-                         "actions": acts})
+        sections.append({"id": "raw", "title": "album.cfg", "kind": "form", "action": "raw",
+                         "note": "Wird beim Speichern geprüft, die vorige Fassung kommt in den Verlauf.",
+                         "groups": [{"title": "", "fields": [_hidden("album", album),
+                                     {"name": "raw", "label": "album.cfg", "type": "textarea", "rows": 22, "mono": True,
+                                      "value": text, "placeholder": "name = Mein Album"}]}],
+                         "text": text or "(gibt es noch nicht)", "actions": acts})
     elif tab == "verlauf":
         f = view.get("file", "")
         lang = f[5:] if f.startswith("desc-") else None
@@ -709,10 +853,11 @@ def page_website(view: dict) -> dict:
     if keys:
         photos = [p["rel"] for p in lib.photos("", recursive=True)] if tab == "startseite" else []
         fields = [_field(k, values, True, assets, photos) for k in keys]
-        sections.append({"id": tab, "title": next(l for t, l, _ in SITE_TABS if t == tab), "kind": "kv",
-                         "items": _kv_values(keys, values, True),
-                         "actions": [] if ro else [_act("cfg", "Bearbeiten", icon="edit", submit="Speichern",
-                                                         fields=[_hidden("_keys", ",".join(keys))] + fields)]})
+        hidden = [_hidden("_keys", ",".join(keys))]
+        sections.append(_form_section(tab, next(l for t, l, _ in SITE_TABS if t == tab), SITE_GROUPS.get(tab),
+                                      keys, values, True, assets, photos, hidden,
+                                      [] if ro else [_act("cfg", "Bearbeiten", icon="edit", submit="Speichern",
+                                                          fields=hidden + fields)]))
         if tab == "startseite":
             sections.append({"id": "albums", "title": "Alben, die es gibt", "kind": "text",
                              "text": "\n".join(lib.album_paths()) or "(keine)",
@@ -727,11 +872,14 @@ def page_website(view: dict) -> dict:
                                                                   "accept": ",".join(sorted(a._SCOPE_EXTS["gallery"]))}])]})
     elif tab == "roh":
         text = cfg_file.text()
-        sections.append({"id": "raw", "title": "gallery.cfg", "kind": "text", "text": text or "(gibt es noch nicht)",
+        sections.append({"id": "raw", "title": "gallery.cfg", "kind": "form", "action": "raw",
+                         "note": "Wird beim Speichern geprüft, die vorige Fassung kommt in den Verlauf.",
+                         "groups": [{"title": "", "fields": [{"name": "raw", "label": "gallery.cfg", "type": "textarea",
+                                                              "rows": 24, "mono": True, "value": text}]}],
+                         "text": text or "(gibt es noch nicht)",
                          "actions": [] if ro else [_act("raw", "Rohdatei bearbeiten", icon="edit", submit="Speichern",
-                                                         fields=[{"name": "raw", "label": "gallery.cfg",
-                                                                  "type": "textarea", "rows": 24, "mono": True,
-                                                                  "value": text}])]})
+                                                         fields=[{"name": "raw", "label": "gallery.cfg", "type": "textarea",
+                                                                  "rows": 24, "mono": True, "value": text}])]})
     elif tab == "verlauf":
         sections += _history_section("gallery", None, view, "website")
     meta = ["gallery.cfg" if path.is_file() else "ohne gallery.cfg", f"{len(values)} Schlüssel gesetzt"]
@@ -744,30 +892,127 @@ def page_website(view: dict) -> dict:
             "sections": [s for s in sections if s]}
 
 
-def _indexer_kv() -> list[dict]:
-    st = ops.status()
+TRIGGERS = {"manual": "angefordert", "periodic": "regelmäßig", "watcher": "Ordner geändert", "startup": "beim Start"}
+SCAN_WORDS = {"indexed": "gelesen", "thumbnails": "Vorschaubilder", "previews": "Vorschauen",
+              "removed": "entfernt", "failed": "nicht lesbar"}
+
+
+def _busy(st: dict | None = None) -> dict:
+    """What the indexer is doing right now: a scan (with its progress), a job,
+    or something waiting for it. Empty when it is idle."""
+    st = st or ops.status()
+    server = st.get("server") or {}
+    out = {}
+    if server.get("scanning"):
+        out["scan"] = server.get("progress") or {}
+    if server.get("job"):
+        out["job"] = server["job"]
+    # read the channel itself: the indexer copies it into its status only on
+    # its next round, and the page right after "Scan starten" should know
+    asked = control.pending_scan_request() or server.get("pending_request")
+    if asked:
+        out["asked"] = asked
+    pending = control.pending_jobs() or server.get("pending_jobs") or []
+    if pending:
+        out["queued"] = pending
+    return out
+
+
+def _scan_summary(res: dict | None) -> str:
+    if not res:
+        return "nichts zu tun"
+    done = " · ".join(f"{res[k]} {w}" for k, w in SCAN_WORDS.items() if res.get(k))
+    done = done or "nichts zu tun"
+    return done + (" · angehalten: keine Fotos gefunden, Index behalten" if res.get("held") else "")
+
+
+def _lamp(st: dict) -> tuple[str, str]:
+    """The indexer in one word, and its tone."""
+    busy = _busy(st)
+    if not st["live"]:
+        return "aus", "err"
+    if st["paused"]:
+        return "pausiert", "warn"
+    if "scan" in busy:
+        return "scannt", "acc"
+    if "job" in busy:
+        return "arbeitet", "acc"
+    return "bereit", "ok"
+
+
+def _progress_section(st: dict | None = None) -> dict | None:
+    """A running scan or job as a bar that moves while the page follows it
+    (the console's live view)."""
+    st = st or ops.status()
+    busy = _busy(st)
+    items = []
+    if "scan" in busy:
+        p = busy["scan"]
+        done, total = int(p.get("done") or 0), int(p.get("total") or 0)
+        pct = int(done * 100 / total) if total else 0
+        what = (f"Sehmodell laden · {done} von {total} MB" if p.get("phase") == "model"
+                else f"Foto {done} von {total}" if total else "Ordner werden gelesen")
+        items.append({"label": "Scan", "value": pct, "display": f"{pct} %" if total else "…",
+                      "note": what + (f" · {p['current']}" if p.get("current") else "")})
+    if "job" in busy:
+        j = busy["job"]
+        done, total = j.get("done"), j.get("total")
+        pct = int(done * 100 / total) if done is not None and total else 0
+        items.append({"label": JOB_LABELS.get(j.get("kind"), j.get("kind") or "Auftrag"), "value": pct,
+                      "display": f"{pct} %" if total else "…",
+                      "note": " · ".join(x for x in (j.get("label") or "", f"{done} von {total}" if total else "",
+                                                     f"von {j['by']}" if j.get("by") else "") if x)})
+    for q in busy.get("queued") or []:
+        items.append({"label": JOB_LABELS.get(q.get("kind"), q.get("kind") or "Auftrag"), "value": 0,
+                      "display": "wartet", "note": f"von {q['by']}" if q.get("by") else None})
+    if "asked" in busy and "scan" not in busy:
+        a = busy["asked"]
+        items.append({"label": "Scan", "value": 0, "display": "wartet",
+                      "note": (a.get("album") or "ganze Galerie") + (f" · von {a['by']}" if a.get("by") else "")})
+    if not items:
+        return None
+    return {"id": "running", "title": "Läuft gerade", "kind": "bars", "scale": 100, "items": items,
+            "meta": "folgt von selbst"}
+
+
+def _follow(st: dict | None = None) -> int | None:
+    """Seconds between two reads of a page while something runs; None at rest."""
+    return 3 if _busy(st) else None
+
+
+def _indexer_kv(st: dict | None = None) -> list[dict]:
+    st = st or ops.status()
     server = st.get("server") or {}
     last = server.get("last_scan") or {}
-    state = ("läuft" if st["live"] else "aus") + (" · pausiert" if st["paused"] else "")
-    items = [{"label": "Indexer", "value": state, "tone": "ok" if st["live"] and not st["paused"] else "warn"}]
+    word, tone = _lamp(st)
+    items = [{"label": "Indexer", "value": word, "tone": tone}]
     if st["paused"] and st.get("pause"):
         p = st["pause"]
-        items.append({"label": "Pause", "value": f"{p.get('reason') or 'ohne Grund'} · {p.get('by') or ''} · {_when(p.get('at'))}"})
-    prog = server.get("progress")
-    if prog:
-        items.append({"label": "Gerade", "value": " · ".join(str(x) for x in (prog if isinstance(prog, list) else [prog]))})
-    job = server.get("job")
-    if job:
-        items.append({"label": "Auftrag", "value": f"{JOB_LABELS.get(job.get('kind'), job.get('kind'))} · {job.get('label') or ''}"})
+        items.append({"label": "Pause", "value": " · ".join(x for x in (
+            p.get("reason") or "ohne Grund", p.get("by") or "", _when(p.get("since") or p.get("at"))) if x)})
+    if not st["live"]:
+        items.append({"label": "Hinweis", "value": "Der Indexer-Prozess antwortet nicht. Scans und Aufträge warten, "
+                                                  "bis er wieder läuft.", "tone": "err"})
     if last:
-        items.append({"label": "Letzter Scan", "value": f"{_when(last.get('finished_at') or last.get('started_at'))}"})
-        for k in ("added", "updated", "removed", "seconds"):
-            if last.get(k) is not None:
-                items.append({"label": {"added": "Neu", "updated": "Geändert", "removed": "Entfernt",
-                                        "seconds": "Dauer"}[k], "value": str(last[k])})
-    pending = control.pending_jobs() if hasattr(control, "pending_jobs") else []
-    if pending:
-        items.append({"label": "Warteschlange", "value": ", ".join(JOB_LABELS.get(j.get("kind"), j.get("kind")) for j in pending)})
+        trig = last.get("trigger")
+        items.append({"label": "Letzter Scan", "value": " · ".join(x for x in (
+            _when(last.get("finished_at") or last.get("started_at")),
+            last.get("album") or "", f"{last['seconds']:.0f} s" if last.get("seconds") is not None else "",
+            TRIGGERS.get(trig, str(trig)) if trig else "") if x)})
+        items.append({"label": "Ergebnis", "value": _scan_summary(last.get("result")),
+                      "tone": "warn" if (last.get("result") or {}).get("failed") or (last.get("result") or {}).get("held") else None})
+        if last.get("error"):
+            items.append({"label": "Fehler", "value": str(last["error"]), "tone": "err"})
+    lj = server.get("last_job")
+    if lj:
+        items.append({"label": "Letzter Auftrag", "value": " · ".join(x for x in (
+            JOB_LABELS.get(lj.get("kind"), lj.get("kind") or ""), _when(lj.get("finished_at")),
+            "Fehler: " + str(lj["error"]) if lj.get("error") else "") if x),
+            "tone": "err" if lj.get("error") else None})
+    paths = ops.paths()
+    items.append({"label": "Scans", "value": (f"alle {paths['scan_interval']} s" if paths["scan_interval"]
+                                              else "nur auf Anfrage")
+                  + " · Ordner beobachten " + ("an" if paths["watcher"] else "aus")})
     return items
 
 
@@ -778,33 +1023,39 @@ def _album_options(empty: str = "ganze Galerie") -> list[dict]:
 def page_system(view: dict) -> dict:
     tab = view.get("tab") if view.get("tab") in {t for t, _ in SYSTEM_TABS} else "indexer"
     ro = _ro()
-    sections, actions = [], []
+    sections, actions, links = [], [], []
+    st = ops.status()
+    running = _progress_section(st)
+    if running and tab in ("indexer", "speicher", "pruefung", "datenschutz"):
+        sections.append(running)
     if tab == "indexer":
-        st = ops.status()
         idx = st["index"]
+        word, tone = _lamp(st)
         sections.append({"id": "stats", "kind": "stats", "items": [
+            {"label": "Indexer", "value": word, "tone": tone},
             {"label": "Fotos", "value": f"{idx['images']:,}".replace(",", " ")},
             {"label": "Alben", "value": str(idx["albums"])},
             {"label": "Tags", "value": str(idx["tags"])},
             {"label": "Archiv", "value": _bytes(idx["bytes"])}]})
-        sections.append({"id": "state", "title": "Indexer", "kind": "kv", "items": _indexer_kv()})
+        sections.append({"id": "state", "title": "Indexer", "kind": "kv", "items": _indexer_kv(st)})
         paths = ops.paths()
         sections.append({"id": "paths", "title": "Wo alles liegt", "kind": "kv", "side": True, "items": [
             {"label": "Fotos", "value": paths["photos"]}, {"label": "Vorschaubilder", "value": paths["thumbs"]},
             {"label": "Vorschauen", "value": paths["previews"]}, {"label": "Daten", "value": paths["data"]},
-            {"label": "Scan-Intervall", "value": f"{paths['scan_interval']} s"},
-            {"label": "Ordner beobachten", "value": "ja" if paths["watcher"] else "nein"},
+            {"label": "Vorschaubild", "value": f"{paths['thumb_size']} px"},
+            {"label": "Vorschau", "value": f"{paths['preview_size']} px"},
             {"label": "Rolle", "value": settings.role}]})
         if not ro:
             actions = [
                 _act("scan", "Scan starten", icon="clock", fields=[
                     {"name": "album", "label": "Bereich", "type": "select", "options": _album_options()},
                     {"name": "force", "label": "Auch unveränderte Fotos neu lesen", "type": "checkbox"}]),
+                _act("resume", "Fortsetzen", icon="check", fields=[
+                    {"name": "scan", "label": "Danach gleich scannen", "type": "checkbox", "value": "1"}])
+                if st["paused"] else
                 _act("pause", "Pausieren", icon="x", fields=[
                     {"name": "reason", "label": "Grund", "type": "text", "placeholder": "Umzug der Fotos"}],
                     help="Bleibt pausiert, auch über einen Neustart, bis du fortsetzt."),
-                _act("resume", "Fortsetzen", icon="check", fields=[
-                    {"name": "scan", "label": "Danach gleich scannen", "type": "checkbox"}]),
             ]
     elif tab == "speicher":
         d = ops.disk_usage()
@@ -853,8 +1104,9 @@ def page_system(view: dict) -> dict:
         if view.get("run") != "1":
             sections.append({"id": "start", "title": "Gesundheitsprüfung", "kind": "text",
                              "text": "Index, Dateien, Vorschaubilder, Hervorhebungen und Konfiguration gegeneinander "
-                                     "geprüft. Das liest den ganzen Fotoordner und dauert bei vielen Fotos etwas.",
-                             "link": None})
+                                     "geprüft. Das liest den ganzen Fotoordner und dauert bei vielen Fotos etwas. "
+                                     "Die Prüfung liest nur, sie ändert nichts."})
+            links.append({"label": "Ganze Galerie prüfen", "go": _go("system", tab="pruefung", run="1")})
         else:
             album = view.get("album") or None
             rep = ops.doctor(album, limit_slow=50)
@@ -884,7 +1136,17 @@ def page_system(view: dict) -> dict:
             if not rep["total"]:
                 sections.append({"id": "ok", "title": "Alles in Ordnung", "kind": "text",
                                  "text": "Index, Dateien, Vorschaubilder und Konfiguration passen zusammen."})
-        actions = [_act("doctor", "Prüfung starten", icon="check", fields=[
+            fixes = _doctor_fixes(rep)
+            if fixes and not ro:
+                actions.append(_act("fix_all", "Alles Behebbare beheben", icon="check",
+                                    values={"album": album or "", "fixes": ",".join(fixes)},
+                                    confirm="Stellt " + ", ".join(JOB_LABELS.get(f, f) for f in fixes)
+                                            + " in die Warteschlange." + (" Übrige Vorschaubilder werden gelöscht, "
+                                            "die Originale bleiben." if "prune" in fixes else ""),
+                                    danger=("prune" in fixes) or None))
+            links.append({"label": "Erneut prüfen", "go": _go("system", tab="pruefung", run="1",
+                                                             album=view.get("album") or "")})
+        actions[:0] = [_act("doctor", "Prüfung starten", icon="check", fields=[
             {"name": "album", "label": "Bereich", "type": "select", "options": _album_options(),
              "value": view.get("album", "")}], help="Liest nur, ändert nichts.")]
     elif tab == "datenschutz":
@@ -904,6 +1166,8 @@ def page_system(view: dict) -> dict:
             if rep["unreadable"]:
                 sections.append({"id": "unreadable", "title": "Nicht lesbar", "kind": "rows",
                                  "items": [{"title": r} for r in rep["unreadable"][:200]]})
+        if view.get("run") != "1":
+            links.append({"label": "Alle Originale prüfen", "go": _go("system", tab="datenschutz", run="1")})
         actions = [_act("gps_check", "Originale prüfen", icon="pin", fields=[
             {"name": "album", "label": "Bereich", "type": "select", "options": _album_options()}],
             help="Öffnet jedes Original und liest seine EXIF. Ändert nichts.")]
@@ -920,12 +1184,18 @@ def page_system(view: dict) -> dict:
                          "items": [{"title": f} for f in rep["files"][:500]]})
     elif tab == "aktivitaet":
         rows = []
-        for r in security.recent(100):
+        words = (view.get("find") or "").lower().split()[:6]
+        for r in security.recent(400 if words else 100):
             who = r.get("by") or ("Konsole" if r.get("session") else r.get("ip") or "")
+            hay = " ".join(str(x) for x in (r.get("action"), r.get("target"), who)).lower()
+            if any(w not in hay for w in words):
+                continue
             rows.append({"title": r.get("action") or "", "sub": r.get("target") or "",
                          "meta": _when(r.get("ts")), "facts": [{"icon": "user", "text": who}] if who else None})
-        sections.append({"id": "audit", "title": "Jede Änderung in Aperture", "kind": "rows", "items": rows,
-                         "empty": "Noch nichts geändert."})
+        sections.append({"id": "audit", "title": "Jede Änderung in Aperture" if not words
+                         else f"Änderungen mit „{view.get('find')}“", "kind": "rows", "items": rows[:150],
+                         "meta": str(len(rows)) if words else None,
+                         "empty": "Nichts gefunden." if words else "Noch nichts geändert."})
     elif tab == "tags":
         rep = reports.tags_report(None)
         names = sorted(_app().lib.all_tags())
@@ -982,11 +1252,27 @@ def page_system(view: dict) -> dict:
             {"title": n["version"], "sub": n["date"], "text": _plain(n["html"])[:600]} for n in notes],
             "empty": "Keine Versionshinweise im Paket."})
         actions = [_act("update_check", "Erneut prüfen", icon="clock")]
-    return {"title": "System", "meta": f"Aperture {brand.VERSION}" + (" · nur lesen" if ro else ""),
+    out = {"title": "System", "meta": f"Aperture {brand.VERSION}" + (" · nur lesen" if ro else ""),
             "choose": [{"name": "tab", "label": "Teil", "value": tab,
                         "options": [{"value": t, "label": l, "group": SYSTEM_GROUPS[t][0], "icon": SYSTEM_GROUPS[t][1]}
                                     for t, l in SYSTEM_TABS]}],
-            "actions": actions, "sections": sections}
+            "actions": actions, "sections": sections, "links": links}
+    if tab == "aktivitaet":
+        out["search"] = {"name": "find", "label": "Änderungen durchsuchen", "value": view.get("find", ""),
+                         "placeholder": "Wer, was oder welches Album"}
+    if running:
+        out["follow"] = _follow(st)
+    return out
+
+
+def _doctor_fixes(rep: dict) -> list[str]:
+    """The jobs that fix what a check found, each once, a scan first."""
+    fixes = []
+    for check in rep.get("problems") or {}:
+        fix = DOCTOR_FIX.get(check) or ("rebuild" if check.split("_", 1)[0] in ("missing", "stale") else None)
+        if fix and fix not in fixes:
+            fixes.append(fix)
+    return sorted(fixes, key=lambda f: (f != "scan", f == "prune", f))
 
 
 def _plain(html: str) -> str:
@@ -1098,6 +1384,10 @@ def page_uebersicht(view: dict) -> dict:
         todo("Prüfung", len(issues), _go("alben", filter="probleme"), "nichts gefunden", "Hinweise ansehen"),
         todo("Nicht im Index", not_indexed, _go("system", tab="indexer"), "alles gelesen", "Scan läuft oder fehlt"),
     ]
+    word, tone = _lamp(st)
+    if tone in ("err", "warn"):
+        to_do.append({"label": "Indexer", "value": word, "tone": tone, "go": _go("system", tab="indexer"),
+                      "note": "Scans warten" if tone == "err" else "fortsetzen?"})
 
     album_items = [{"label": r["album"], "value": r["n"], "note": _bytes(r["bytes"]),
                     "go": "media?album=" + quote(r["album"], safe="")} for r in arch.get("albums") or []]
@@ -1127,11 +1417,22 @@ def page_uebersicht(view: dict) -> dict:
                 "facts": [{"icon": "user", "text": r.get("by") or ("Konsole" if r.get("session") else r.get("ip") or "")}]}
                for r in security.recent(10)]
     ix_actions = [] if _ro() else [
-        _act("scan", "Scan starten", icon="clock"),
         _act("resume", "Fortsetzen", icon="check") if st["paused"] else _act("pause", "Pausieren", icon="x"),
     ]
-    lamp = "läuft" if st["live"] and not st["paused"] else ("pausiert" if st["paused"] else "aus")
-    return {"title": "Übersicht", "meta": f"Aperture {brand.VERSION} · Indexer {lamp}", "sections": [
+    page_actions = [] if _ro() else [
+        _act("scan", "Scan starten", icon="clock", fields=[
+            {"name": "album", "label": "Bereich", "type": "select", "options": _album_options()},
+            {"name": "force", "label": "Auch unveränderte Fotos neu lesen", "type": "checkbox"}]),
+        _act("job_rebuild", "Vorschaubilder bauen", icon="image", fields=[
+            {"name": "album", "label": "Bereich", "type": "select", "options": _album_options()},
+            {"name": "all", "label": "Alle neu bauen, nicht nur fehlende und veraltete", "type": "checkbox"}]),
+    ]
+    running = _progress_section(st)
+    out = {"title": "Übersicht", "meta": f"Aperture {brand.VERSION} · Indexer {word}",
+           "links": [{"label": "Gesundheitsprüfung", "go": _go("system", tab="pruefung", run="1")},
+                     {"label": "Fotos ohne Tag", "go": "media?q=" + quote("is:untagged")},
+                     {"label": "Website-Einstellungen", "go": _go("website")}],
+           "actions": page_actions, "sections": ([running] if running else []) + [
         {"id": "figures", "kind": "stats", "items": figures},
         {"id": "todo", "kind": "stats", "title": "Zu tun", "items": to_do},
         {"id": "time", "title": "Fotos über die Zeit", "kind": "columns", "items": buckets, "unit": "Fotos",
@@ -1148,13 +1449,16 @@ def page_uebersicht(view: dict) -> dict:
          "center": str(len(cams)), "sub": "Kameras", "empty": "Keine Kamera in den EXIF-Daten."},
         {"id": "formats", "title": "Formate", "kind": "ring", "items": formats, "size": "third",
          "center": _bytes(idx["bytes"]), "sub": "auf der Platte"},
-        {"id": "indexer", "title": "Indexer", "kind": "kv", "items": _indexer_kv(), "size": "third",
+        {"id": "indexer", "title": "Indexer", "kind": "kv", "items": _indexer_kv(st)[:4], "size": "third",
          "actions": ix_actions},
         {"id": "issues", "title": "Braucht Aufmerksamkeit", "kind": "rows", "items": issue_rows[:8], "size": "third",
          "meta": str(len(issues)) if issues else None, "warn": bool(issues), "empty": "Nichts. Die Prüfung findet nichts."},
         {"id": "changes", "title": "Letzte Änderungen", "kind": "rows", "items": changes[:6], "size": "third",
-         "empty": "Noch keine."},
+         "empty": "Noch keine.", "link": {"label": "Alle", "go": _go("system", tab="aktivitaet")}},
     ]}
+    if running:
+        out["follow"] = _follow(st)
+    return out
 
 
 PAGE_BUILDERS = {"uebersicht": page_uebersicht, "alben": page_alben, "website": page_website, "system": page_system}
@@ -1194,14 +1498,17 @@ async def do_page(request: Request, page_id: str, action: str):
         raise
     except ValueError as e:
         raise HTTPException(422, str(e))
+    if isinstance(notice, dict):
+        return notice
     return {"notice": notice}
 
 
-def _do(request: Request, page_id: str, action: str, v: dict, files: list) -> str:
+def _do(request: Request, page_id: str, action: str, v: dict, files: list) -> str | dict:
     a = _app()
     album = (v.get("album") or "").strip().strip("/") or None
     if action in ("doctor", "gps_check"):          # reads only: the page shows the answer
-        return "Ergebnis unten." if action == "doctor" else "Ergebnis unten."
+        return {"notice": "Geprüft: " + (album or "ganze Galerie") + ". Ergebnis unten.",
+                "view": {"run": "1", "album": album or ""}}
     if action == "update_check":
         update_check.status(fresh=True)
         return "Nachgesehen."
@@ -1224,6 +1531,20 @@ def _do(request: Request, page_id: str, action: str, v: dict, files: list) -> st
         if v.get("scan") == "1":
             msg += " " + _scan(request)
         return msg
+    if action == "fix_all":
+        wanted = [f for f in (v.get("fixes") or "").split(",") if f]
+        done = []
+        for f in wanted:
+            if f == "scan":
+                _scan(request, album)
+            elif f in ops.JOBS and f != "gps_strip":
+                _job(request, f, album if f == "rebuild" else None)
+            else:
+                continue
+            done.append(JOB_LABELS.get(f, f))
+        if not done:
+            raise Bad("Es gibt nichts, das sich von selbst beheben lässt.")
+        return {"notice": "In der Warteschlange: " + ", ".join(done) + ".", "view": {"run": ""}}
     if action.startswith("job_"):
         kind = action[4:]
         if kind == "scan":
@@ -1233,14 +1554,22 @@ def _do(request: Request, page_id: str, action: str, v: dict, files: list) -> st
         return _job(request, kind, album, v.get("all") == "1")
     if action == "cfg":
         keys = [k for k in (v.get("_keys") or "").split(",") if k in schema.KEY_SPEC]
-        if page_id == "website":
-            issues = _save_gallery(request, _updates(keys, v, True))
-        else:
+        gallery = page_id == "website"
+        if not gallery:
             if not album:
                 raise Bad("Welches Album?")
             album = a._album_or_400(album)
-            issues = _save_album(request, album, _updates(keys, v, False))
-        return "Gespeichert." + (f" Die Prüfung findet noch {len(issues)} Hinweis(e)." if issues else "")
+        path = a.lib.gallery_cfg_path() if gallery else a.lib.cfg_path(album)
+        current = (cfgio.CfgFile.load(path, cfgio.GROUP_KEYS) if gallery else cfgio.CfgFile.load(path)).values()
+        changed = [k for k in keys if _canon(k, v.get(k, ""), gallery) != _canon(k, _to_form(current.get(k), _spec(k, gallery)), gallery)]
+        if not changed:
+            return "Nichts geändert."
+        if gallery:
+            issues = _save_gallery(request, _updates(changed, v, True))
+        else:
+            issues = _save_album(request, album, _updates(changed, v, False))
+        names = ", ".join(_label(k) for k in changed[:6]) + (" …" if len(changed) > 6 else "")
+        return f"Gespeichert: {names}." + (f" Die Prüfung findet noch {len(issues)} Hinweis(e)." if issues else "")
     if action == "fix":
         key = v.get("key", "")
         if key not in schema.KEY_SPEC:
@@ -1270,6 +1599,18 @@ def _do(request: Request, page_id: str, action: str, v: dict, files: list) -> st
         path.unlink(missing_ok=True)
         a._writes(request, "album.cfg deleted", path, before)
         return "album.cfg gelöscht."
+    if action == "desc_all":
+        album = a._album_or_400(album or "")
+        done = []
+        for lang in schema.LANGS:
+            if f"text_{lang}" not in v:
+                continue
+            text = v.get(f"text_{lang}", "")
+            if text.replace("\r\n", "\n").strip() == a.lib.read_desc(album, lang).replace("\r\n", "\n").strip():
+                continue
+            a.album_description(request, {"album": album, "lang": lang, "text": text})
+            done.append(LANG_NAMES.get(lang, lang))
+        return f"Gespeichert: {', '.join(done)}." if done else "Nichts geändert."
     if action == "desc":
         a.album_description(request, {"album": album, "lang": v.get("lang"), "text": v.get("text", "")})
         return "Text gespeichert."

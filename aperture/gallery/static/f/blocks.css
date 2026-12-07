@@ -202,7 +202,7 @@
 .st-card{
   display:flex; flex-direction:column; gap:14px;
   min-width:0;
-  padding:var(--s-5) 18px 20px;
+  padding:var(--s-5) 18px var(--s-6);
   background:var(--bg-2);
   /* a chart card is a <section>, so the page-level `section` rule reaches
      it — and its `margin:0 auto` on a GRID ITEM does not centre a stretched
@@ -251,7 +251,7 @@
 .st-card__body{ min-width:0; flex:1 1 auto; display:flex; flex-direction:column; justify-content:center; }
 .st-card__body > *{ width:100%; }
 .st-foot{
-  margin:20px 0 0;
+  margin:var(--s-6) 0 0;
   font-family:var(--ui-font); font-weight:var(--ui-weight);
   font-size:var(--fs-chrome-sm); letter-spacing:var(--tr-chrome-md); text-transform:var(--ui-case);
   color:var(--text-dim);
@@ -370,7 +370,7 @@
 .ch-col__tick{
   color:var(--label);
   min-height:1.2em;
-  margin-top:-2px;
+  margin-top:-var(--s-0);
 }
 /* 24 columns: the per-column figure moves into the accessibility tree only
    (there is no room to print it), and the ticks thin out so the hour labels

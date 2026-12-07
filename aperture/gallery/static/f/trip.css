@@ -36,10 +36,10 @@
 
 /* ---- head: what the module is, how big it is, what time it is there ---- */
 .g-trip__head{ display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-2) var(--s-4) }
-.g-trip__head .g-kicker .fa{ margin-right:2px }
+.g-trip__head .g-kicker .fa{ margin-right:var(--s-0) }
 .g-trip__count{ color:var(--text-dim); font:400 var(--fs-200)/1 var(--sans) }
 .g-trip__count b{ color:var(--text); font-weight:600 }
-.g-trip__clock{ margin-left:auto; display:inline-flex; align-items:baseline; gap:6px; height:28px; padding:0 var(--s-3);
+.g-trip__clock{ margin-left:auto; display:inline-flex; align-items:baseline; gap:var(--s-2); height:28px; padding:0 var(--s-3);
   align-items:center; border-radius:var(--r-pill); background:color-mix(in srgb, var(--text) 6%, transparent);
   color:var(--text-dim); font:400 var(--fs-200)/1 var(--sans); white-space:nowrap }
 /* the digits change every second: their own layout boundary, so a tick
@@ -59,7 +59,7 @@
 @keyframes g-trip-ping{ 0%{ transform:scale(.6); opacity:.7 } 80%,100%{ transform:scale(1.5); opacity:0 } }
 
 .g-trip__cd{ display:flex; align-items:flex-start; gap:clamp(4px, .9vw, 12px) }
-.g-trip__unit{ display:grid; gap:4px; min-width:0; text-align:center }
+.g-trip__unit{ display:grid; gap:var(--s-1); min-width:0; text-align:center }
 .g-trip__unit b{ display:block; contain:layout paint; color:var(--text);
   font:600 clamp(28px, 3.4vw, 46px)/.95 var(--head-font); letter-spacing:-.02em; font-variant-numeric:tabular-nums }
 .g-trip__unit b[data-cd="d"]{ min-width:2ch }
@@ -70,7 +70,7 @@
 .g-trip__target b{ color:var(--text); font-weight:500 }
 
 /* ---- the journey bar: the whole trip, positioned by trip.js ---- */
-.g-journey{ margin-top:var(--s-1); display:grid; gap:6px }
+.g-journey{ margin-top:var(--s-1); display:grid; gap:var(--s-2) }
 .g-journey__track{ position:relative; height:22px }
 .g-journey__leg, .g-journey__side{ position:absolute; left:calc(var(--a, 0) * 1%); width:calc((var(--b, 0) - var(--a, 0)) * 1%) }
 .g-journey__leg{ top:0; height:10px; border-radius:var(--r-pill); overflow:hidden; background:var(--later);
@@ -83,11 +83,11 @@
 .g-journey__side.is-active{ background:var(--now) }
 .g-journey__side.is-done{ background:color-mix(in srgb, var(--done) 70%, transparent) }
 .g-journey__now{ position:absolute; top:-5px; bottom:-3px; left:calc(var(--p, 0) * 1%); width:2px; margin-left:-1px;
-  border-radius:2px; background:var(--text) }
+  border-radius:var(--r-small); background:var(--text) }
 .trip--pre .g-journey__now, .trip--done .g-journey__now{ display:none }
 .g-journey__names{ position:relative; height:16px }
 .g-journey__names span{ position:absolute; left:calc(var(--a, 0) * 1%); max-width:calc((var(--b, 0) - var(--a, 0)) * 1%);
-  overflow:hidden; text-overflow:clip; white-space:nowrap; padding:0 10px 0 2px; box-sizing:border-box;
+  overflow:hidden; text-overflow:clip; white-space:nowrap; padding:0 10px 0 var(--s-0); box-sizing:border-box;
   color:var(--text-dim); font:500 var(--fs-200)/16px var(--sans) }
 .g-journey__names span.is-active{ color:var(--text) }
 .g-journey__names span.is-tight{ visibility:hidden }
@@ -109,19 +109,19 @@ a.g-leg__in:focus-visible{ outline:none; box-shadow:var(--ring) }
 @media (hover: hover) and (pointer: fine){ a.g-leg__in:hover .g-leg__media img{ transform:scale(1.04) } }
 /* a photo keeps the dark scheme; the shade only lies on a photo */
 .g-leg__media--photo{ color-scheme:dark }
-.g-leg__media--photo::after{ content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.38), transparent 45%) }
+.g-leg__media--photo::after{ content:""; position:absolute; inset:0; background:linear-gradient(180deg, var(--photo-scrim), transparent 45%) }
 .g-leg__media:not(.g-leg__media--photo) .g-leg__n{ color:var(--text-dim) }
 .g-leg__glyph{ position:absolute; inset:0; display:grid; place-items:center; color:color-mix(in srgb, var(--text) 30%, transparent);
   font:600 clamp(28px, 3vw, 40px)/1 var(--sans); letter-spacing:.04em }
-.g-leg__n{ position:absolute; z-index:1; top:var(--s-3); left:var(--s-3); color:rgba(255,255,255,.9);
+.g-leg__n{ position:absolute; z-index:1; top:var(--s-3); left:var(--s-3); color:var(--on-photo-2);
   font:500 var(--fs-100)/1 var(--mono); letter-spacing:.06em }
 .g-leg__state:empty{ display:none }
 .g-leg__state{ position:absolute; z-index:1; top:var(--s-2); right:var(--s-2); display:inline-flex; align-items:center; height:24px;
-  padding:0 var(--s-3); border-radius:var(--r-pill); background:rgba(0,0,0,.5); color:#fff;
+  padding:0 var(--s-3); border-radius:var(--r-pill); background:var(--photo-scrim); color:var(--on-photo);
   -webkit-backdrop-filter:var(--blur-1); backdrop-filter:var(--blur-1); font:500 var(--fs-100)/1 var(--sans); white-space:nowrap }
 .g-leg.is-active .g-leg__state{ background:var(--acc-fill); color:var(--on-acc) }
-.g-leg.is-done .g-leg__state{ background:color-mix(in srgb, var(--done) 85%, #000) }
-.g-leg__body{ display:flex; flex-direction:column; gap:6px; padding:var(--s-3) var(--s-4) }
+.g-leg.is-done .g-leg__state{ background:color-mix(in srgb, var(--done) 85%, var(--photo-ground)) }
+.g-leg__body{ display:flex; flex-direction:column; gap:var(--s-2); padding:var(--s-3) var(--s-4) }
 .g-leg__name{ display:flex; align-items:baseline; gap:var(--s-2); min-width:0; font:600 var(--fs-400)/1.2 var(--sans) }
 .g-leg__jp{ color:var(--text-dim); font-weight:400; font-size:var(--fs-300) }
 .g-leg__dot{ flex:none; width:8px; height:8px; border-radius:50%; align-self:center;
@@ -136,7 +136,7 @@ a.g-leg__in:focus-visible{ outline:none; box-shadow:var(--ring) }
 .g-leg__count:empty{ display:none }
 
 /* weather: glyph, temperature, today's range, the condition */
-.g-wx{ display:inline-flex; align-items:baseline; flex-wrap:wrap; gap:4px 6px; min-width:0; font:400 var(--fs-200)/1.2 var(--sans); color:var(--text-dim) }
+.g-wx{ display:inline-flex; align-items:baseline; flex-wrap:wrap; gap:var(--s-1) var(--s-2); min-width:0; font:400 var(--fs-200)/1.2 var(--sans); color:var(--text-dim) }
 .g-wx[hidden]{ display:none }
 .g-wx b{ color:var(--text); font-weight:600; font-variant-numeric:tabular-nums }
 .g-wx__ico{ color:var(--text); font-family:var(--mono) }
