@@ -58,6 +58,7 @@ CONTRACT = 1
 BY = "lucent"
 STATE_COOKIE = "aperture_lucent"
 PENDING_TTL = 600.0
+PENDING_MAX = 10_000      # /auth/lucent needs no session: whoever calls it must not fill the memory
 CLOCK_SKEW = 60
 HTTP_TIMEOUT = 8.0
 
@@ -876,7 +877,9 @@ def verify_id_token(token: str, p: dict, nonce: str) -> dict:
 
 
 def _sweep_pending(now: float) -> None:
-    for k in [k for k, v in _pending.items() if now - v["at"] > PENDING_TTL]:
+    for k in [k for k, v in list(_pending.items()) if now - v["at"] > PENDING_TTL]:
+        _pending.pop(k, None)
+    for k in list(_pending)[:max(0, len(_pending) - PENDING_MAX + 1)]:       # room for one more: the oldest go
         _pending.pop(k, None)
 
 

@@ -378,3 +378,18 @@ def test_lucent_ends_the_sessions_it_opened(paired):
     assert c.get("/api/meta").status_code == 401
     assert {other, nameless, own} <= set(security._sessions)
     assert c.post(url, json={"sub": "7"}, headers=h).json() == {"ended": 0}
+
+
+def test_begun_sign_ins_do_not_fill_the_memory(paired, monkeypatch):
+    """AUDIT N5: nobody has to be signed in to begin one."""
+    _, c = paired
+    monkeypatch.setattr(lucent, "PENDING_MAX", 5)
+    lucent._pending.clear()
+    for _ in range(12):
+        c.cookies.clear()
+        assert c.get("/auth/lucent", follow_redirects=False).status_code == 303
+    assert len(lucent._pending) == 5
+    newest = list(lucent._pending)[-1]
+    c.get("/auth/lucent", follow_redirects=False)
+    assert len(lucent._pending) == 5 and newest in lucent._pending           # the oldest go first
+    lucent._pending.clear()
