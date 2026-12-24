@@ -1299,7 +1299,9 @@ requested scan starts within ~2s, and `scan` waits for the result by default
 
 The originals stay untouched — with one named exception, `gps --strip` (and
 Aperture's *GPS* job, and a scan with `STRIP_GPS=1`), which rewrites the
-photos that still carry coordinates.
+photos that still carry coordinates. Where that fails (a photo folder mounted
+read-only), the gallery hands out a JPEG without metadata instead of the
+original, for as long as `STRIP_GPS=1`.
 
 | Writes | Commands | In Aperture |
 |--------|----------|----------------|

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright © 2026 lucya.systems — https://lucya.systems
+import functools
 import hashlib
 import json
 import logging
@@ -244,6 +245,38 @@ def _has_gps(exif) -> bool:
         return bool(gps)
     except Exception:
         return False
+
+
+@functools.lru_cache(maxsize=4096)
+def _carries_gps(path: str, mtime_ns: int, size: int) -> bool:
+    try:
+        with imaging.open_image(Path(path)) as img:
+            xmp = img.info.get("xmp") or img.info.get("XML:com.adobe.xmp") or b""
+            return _has_gps(img.getexif()) or b"GPSLatitude" in (xmp if isinstance(xmp, bytes) else str(xmp).encode())
+    except Exception as e:
+        # What cannot be read cannot be cleared of it either.
+        log.warning("gps check failed for %s: %s", path, e)
+        return True
+
+
+def carries_gps(path: Path) -> bool:
+    """Whether this file, as it lies there now, still tells where it was taken."""
+    st = path.stat()
+    return _carries_gps(str(path), st.st_mtime_ns, st.st_size)
+
+
+def clean_copy_path(fulls_dir: Path, rel_path: str) -> Path:
+    # the whole name plus .jpg: a.png and a.jpg stay two files
+    return fulls_dir / "_no-gps" / (rel_path + ".jpg")
+
+
+def ensure_clean_copy(photos_dir: Path, fulls_dir: Path, rel_path: str) -> Path | None:
+    """A JPEG without any of the original's metadata, for an original that
+    could not be cleared in place (a read-only photo folder, say)."""
+    src, dst = photos_dir / rel_path, clean_copy_path(fulls_dir, rel_path)
+    if not needs_rebuild(dst, src) or make_full_jpeg(src, dst):
+        return dst
+    return None
 
 
 def strip_gps_inplace(path: Path) -> bool:

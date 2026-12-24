@@ -1154,7 +1154,7 @@ def page_system(view: dict) -> dict:
         sections.append({"id": "gps", "title": "Ortsdaten", "kind": "kv", "items": [
             {"label": "GPS verbergen (HIDE_GPS)", "value": "an" if paths["hide_gps"] else "aus",
              "tone": "ok" if paths["hide_gps"] else "warn"},
-            {"label": "GPS aus Vorschauen entfernen (STRIP_GPS)", "value": "an" if paths["strip_gps"] else "aus",
+            {"label": "GPS aus Originalen entfernen (STRIP_GPS)", "value": "an" if paths["strip_gps"] else "aus",
              "tone": "ok" if paths["strip_gps"] else "warn"}],
             "lead": "Beides wird in der Umgebung eingestellt, nicht hier."})
         if view.get("run") == "1":

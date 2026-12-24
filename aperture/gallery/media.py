@@ -308,4 +308,11 @@ def serve_full(album: str, filename: str, v: str | None = None):
         if not dst:
             raise HTTPException(500, "full conversion failed")
         return FileResponse(str(dst), media_type="image/jpeg", headers=context.photo_cache(v))
+    if settings.strip_gps and scanner.carries_gps(src):
+        # The scan could not take the location out of the original (a read-only
+        # folder), or has not come to it yet: then not the original.
+        dst = scanner.ensure_clean_copy(settings.photos_dir, settings.fulls_dir, rel)
+        if not dst:
+            raise HTTPException(500, "full conversion failed")
+        return FileResponse(str(dst), media_type="image/jpeg", headers=context.photo_cache(None))
     return FileResponse(str(src), headers=context.photo_cache(v))

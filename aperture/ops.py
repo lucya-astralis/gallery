@@ -323,6 +323,7 @@ def orphan_derivatives(disk: list[str] | None = None) -> list[Path]:
     files would look orphaned."""
     disk = photo_files() if disk is None else disk
     expected = {p for rel in disk for p in derivatives(rel).values()}
+    expected |= {scanner.clean_copy_path(settings.fulls_dir, rel) for rel in disk}
     orphans: list[Path] = []
     for d in (settings.thumbs_dir, settings.previews_dir, settings.fulls_dir):
         if not d.is_dir():
