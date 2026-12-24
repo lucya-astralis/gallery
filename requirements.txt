@@ -1,10 +1,10 @@
 fastapi==0.165.0
 # fastapi pulls starlette in; pinned here too, at the release that fixes
 # CVE-2026-48710 and the others -- tests/test_security_fixes.py checks it
-starlette==1.10.0
+starlette==1.11.2
 uvicorn[standard]==0.54.0
 jinja2==3.1.6
-python-multipart==0.0.34
+python-multipart==0.0.37
 Pillow==13.0.0
 pillow-heif==1.8.1
 watchdog==5.0.3
