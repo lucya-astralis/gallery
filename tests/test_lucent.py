@@ -353,3 +353,28 @@ def test_joined_from_inside_the_network_talks_to_lucent_there(indexed, monkeypat
         lucent.leave()
         security.clear_password()
         security.reset()
+
+
+def test_lucent_ends_the_sessions_it_opened(paired):
+    """AUDIT M11: switched off in Lucent, signed out here."""
+    from types import SimpleNamespace
+
+    from aperture.console import security
+    fake, c = paired
+    q = _start(c)
+    fake.claims = {"nonce": q["nonce"], "sub": "7"}
+    c.get("/auth/lucent/callback", params={"code": "abc", "state": q["state"], "iss": ISSUER})
+    assert c.get("/api/meta").status_code == 200
+    req = SimpleNamespace(client=None)
+    other, _ = security.login_external(req, via="lucent", who="x@example.org", sub="77")
+    nameless, _ = security.login_external(req, via="lucent", who="y@example.org")
+    own, sess = security.login_external(req, via="password", who="", sub="7")
+    url, h = "/lucent/v1/sessions/end", {"Authorization": f"Bearer {fake.connector_secret}"}
+    assert c.post(url, json={"sub": "7"}, headers={"Authorization": "Bearer no"}).status_code == 401
+    for bad in ({}, {"sub": ""}, {"sub": 7}, ["7"]):
+        assert c.post(url, json=bad, headers=h).status_code == 422
+    assert c.get("/api/meta").status_code == 200
+    assert c.post(url, json={"sub": "7"}, headers=h).json() == {"ended": 1}
+    assert c.get("/api/meta").status_code == 401
+    assert {other, nameless, own} <= set(security._sessions)
+    assert c.post(url, json={"sub": "7"}, headers=h).json() == {"ended": 0}

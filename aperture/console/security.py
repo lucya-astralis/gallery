@@ -252,6 +252,7 @@ class Session:
     # (console/lucent.py). The two are kept apart, and the UI can say which.
     via: str = "password"
     who: str = ""
+    sub: str = ""        # that account's id in Lucent; the e-mail in `who` can change
 
     def alive(self, now: float) -> bool:
         return (now - self.seen) < IDLE_TIMEOUT and (now - self.created) < ABSOLUTE_TIMEOUT
@@ -367,17 +368,25 @@ def login(request: Request, password: str) -> tuple[str, Session]:
     return sid, sess
 
 
-def login_external(request: Request, *, via: str, who: str) -> tuple[str, Session]:
+def login_external(request: Request, *, via: str, who: str, sub: str = "") -> tuple[str, Session]:
     """A session opened by someone else's door: Lucent, after it has checked
     the person and Aperture has checked Lucent's ID token. Same timeouts and
     CSRF token as a password session."""
     ip = _client_ip(request)
     now = time.time()
     sid = secrets.token_urlsafe(32)
-    sess = Session(csrf=secrets.token_urlsafe(32), created=now, seen=now, ip=ip, via=via, who=who)
+    sess = Session(csrf=secrets.token_urlsafe(32), created=now, seen=now, ip=ip, via=via, who=who, sub=sub)
     _sessions[sid] = sess
     log.info("aperture: session opened from %s via %s for %s", ip, via, who)
     return sid, sess
+
+
+def end_external(via: str, sub: str) -> int:
+    """End every session this person opened through that door; how many."""
+    gone = [sid for sid, s in list(_sessions.items()) if sub and s.via == via and s.sub == sub]
+    for sid in gone:
+        _sessions.pop(sid, None)
+    return len(gone)
 
 
 def logout(request: Request) -> None:

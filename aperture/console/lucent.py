@@ -788,6 +788,24 @@ def status(request: Request):
     return status_report()
 
 
+@router.post("/lucent/v1/sessions/end")
+async def end_sessions(request: Request):
+    """This Lucent person was switched off there or may do less here: every
+    session they opened with Lucent ends. The operator password's do not."""
+    _require_lucent(request)
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    sub = body.get("sub") if isinstance(body, dict) else None
+    if not isinstance(sub, str) or not sub:
+        raise HTTPException(422, "expected sub")
+    n = security.end_external("lucent", sub)
+    if n:
+        security.audit(request, "sessions ended", "(console)", extra={"by": BY, "sub": sub[:80], "count": n})
+    return {"ended": n}
+
+
 @router.post("/lucent/v1/actions/{action}")
 async def action(request: Request, action: str):
     _require_lucent(request)
@@ -919,7 +937,7 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "",
         log.warning("aperture: Lucent sign-in failed: %s", e)
         return fail
     who = claims.get("email") or f"lucent:{claims.get('sub')}"
-    sid, _sess = security.login_external(request, via="lucent", who=who)
+    sid, _sess = security.login_external(request, via="lucent", who=who, sub=str(claims.get("sub") or ""))
     security.audit(request, "signed in", "(console)", extra={"via": "lucent", "who": who})
     # A page, not a redirect: the session cookie is SameSite=Strict, and a
     # redirect chain that began on Lucent would arrive without it.
