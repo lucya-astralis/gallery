@@ -34,6 +34,13 @@
   /* Sliding indicators: segmented controls and tabs */
   const place = (thumb, target, host) => {
     if (!thumb || !target) return;
+    // offsets, not client rects: a window that opens scales up, and a rect
+    // measured mid-animation put the thumb off by the scale until the next layout
+    if (target.offsetParent === host) {
+      thumb.style.setProperty('--x', `${target.offsetLeft}px`);
+      thumb.style.setProperty('--w', `${target.offsetWidth}px`);
+      return;
+    }
     const a = host.getBoundingClientRect(), b = target.getBoundingClientRect();
     thumb.style.setProperty('--x', `${b.left - a.left}px`);
     thumb.style.setProperty('--w', `${b.width}px`);
@@ -56,18 +63,21 @@
     requestAnimationFrame(step);
   };
 
-  /* Theme: light / dark / system, with a circular reveal from the toggle */
+  /* Theme: light / dark / system, with a circular reveal from the toggle.
+     <meta name="facet-theme" content="host"> means the host stores the
+     choice (e.g. on an account): then this browser keeps no copy of its own. */
   const THEMES = ['system', 'light', 'dark'];
+  const hostOwned = !!document.querySelector('meta[name="facet-theme"][content="host"]');
   const currentTheme = (storedOnly = false) => {
     let s = null;
-    try { s = localStorage.getItem('facet-theme'); } catch {}
+    if (!hostOwned) try { s = localStorage.getItem('facet-theme'); } catch {}
     return storedOnly ? s : (s || root.dataset.theme || 'system');
   };
   const labelTheme = t => document.querySelectorAll('[data-theme-label]').forEach(n =>
     n.textContent = { system: 'System', light: 'Hell', dark: 'Dunkel' }[t] || 'System');
   const applyTheme = t => {
     if (t === 'system') delete root.dataset.theme; else root.dataset.theme = t;
-    try { localStorage.setItem('facet-theme', t); } catch {}
+    if (!hostOwned) try { localStorage.setItem('facet-theme', t); } catch {}
     labelTheme(t);
   };
   const setTheme = (t, from) => {
@@ -147,6 +157,7 @@
   const init = () => {
     /* Only a stored choice touches data-theme; otherwise whatever the host
        page (or the OS) decided stays in charge. */
+    if (hostOwned) try { localStorage.removeItem('facet-theme'); } catch {}
     const stored = currentTheme(true);
     if (stored) applyTheme(stored); else labelTheme(currentTheme());
     stagger();

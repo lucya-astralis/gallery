@@ -342,7 +342,7 @@ gallery rejoins the parts, so `Paris, France` is one line, not two.
 
 **Nebula** is the gallery's design language, and this tool is built in it
 rather than in a lookalike of it — the four rules are written out in the
-[gallery's README](../README.md#design--nebula). The sheet carries the same
+[gallery's README](../../README.md#design--nebula). The sheet carries the same
 token vocabulary — the ground and grey ramp, `--acc` / `--chrome` / `--label`,
 `--glass` and its blur, `--title-a`/`--title-b`, and `--radius: 0`, square
 everywhere — and the chrome is built out of the same objects:

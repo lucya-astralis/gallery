@@ -684,11 +684,11 @@ Browsers from 2024 on are the floor: relative colour, container queries and
 the rest. Without view transitions, scroll timelines or `@starting-style` the
 pages are the same pages without the movement.
 
-[`nebula/`](nebula/) is the language on its own, away from either app: an
+[Nebula](https://github.com/lucya-astralis/nebula) is the language on its own, away from either app: an
 interactive specimen book (`index.html` — the component set, plus four
 switches that break one rule each so the page shows what a rule is *for*), a
 portable base sheet a third app can start from (`nebula.css`), and
-[`NEBULA.md`](nebula/NEBULA.md), the same content written as instructions to
+[`NEBULA.md`](https://github.com/lucya-astralis/nebula/blob/main/NEBULA.md), the same content written as instructions to
 hand to Claude. Serve it with `python -m http.server 8123 --directory nebula`.
 
 It is **its own repository**
