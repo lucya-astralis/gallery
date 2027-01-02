@@ -162,6 +162,11 @@
     if (stored) applyTheme(stored); else labelTheme(currentTheme());
     stagger();
     layout();
+    /* 1.10: what is open stays in sight where tabs or the rail are swiped */
+    document.querySelectorAll('.f-topbar__tabs, .f-irail, .f-pills').forEach(line => {
+      const on = line.querySelector('.is-on');
+      if (on && line.scrollWidth > line.clientWidth) line.scrollLeft = on.offsetLeft - line.offsetLeft - (line.clientWidth - on.offsetWidth) / 2;
+    });
     document.querySelectorAll('[data-count]').forEach(countUp);
     document.addEventListener('pointermove', sheen, { passive: true });
     nova();

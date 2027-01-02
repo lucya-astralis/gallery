@@ -20,8 +20,8 @@
         in --ink (the inverse neutral). The accent marks what is
         selected, active, in progress or linked.
      5. Two voices. Space Grotesk in sentence case is what a person
-        reads. JetBrains Mono, upper case and tracked, is the chrome:
-        labels, counts, measured values.
+        reads, states and column heads included. JetBrains Mono is for
+        identifiers and measured values. Capitals never carry data.
      6. Motion is part of the design. Every state change moves, on
         the --dur-* and --ease-* / --spring scales. Things enter,
         respond and settle. Nothing loops unless it reports work.
@@ -125,6 +125,9 @@
   /* GLASS. Fill + blur + hairline + sheen. */
   --glass:       light-dark(rgba(255,255,255,.56), rgba(18,18,24,.68));
   --glass-hi:    light-dark(rgba(255,255,255,.78), rgba(22,22,28,.84));
+  /* 1.10: a card that lies on Nova. Translucent, never blurred: it scrolls. */
+  --pane:        light-dark(rgba(255,255,255,.80), rgba(20,20,26,.70));
+  --on-nova:     light-dark(#3a3a45, #d2d2da);     /* secondary text straight on Nova */
   --glass-solid: light-dark(#fbfbfd, #17171c);    /* the fallback */
   --glass-line:  light-dark(rgba(255,255,255,.80), rgba(255,255,255,.11));
   --glass-edge:  light-dark(rgba(18,18,30,.08), rgba(0,0,0,.55));
@@ -226,11 +229,11 @@
   *,*::before,*::after{ animation-iteration-count:1 !important; scroll-behavior:auto !important }
 }
 @media (prefers-reduced-transparency: reduce){
-  :root{ --glass:var(--glass-solid); --glass-hi:var(--glass-solid); --blur-1:none; --blur-2:none; --blur-3:none }
+  :root{ --pane:var(--card); --glass:var(--glass-solid); --glass-hi:var(--glass-solid); --blur-1:none; --blur-2:none; --blur-3:none }
 }
-.fx-lite{ --glass:var(--glass-solid); --glass-hi:var(--glass-solid); --blur-1:none; --blur-2:none; --blur-3:none }
+.fx-lite{ --pane:var(--card); --glass:var(--glass-solid); --glass-hi:var(--glass-solid); --blur-1:none; --blur-2:none; --blur-3:none }
 @media (prefers-contrast: more){
-  :root{ --line:var(--line-strong); --text-dim:var(--text); --text-ghost:var(--text-dim); --glass:var(--glass-solid) }
+  :root{ --line:var(--line-strong); --text-dim:var(--text); --text-ghost:var(--text-dim); --glass:var(--glass-solid); --pane:var(--card); --on-nova:var(--text) }
 }
 @media (forced-colors: active){
   .f-glass,.f-card,.f-btn,.f-field,.f-menu,.f-dialog,.f-toast{ border:1px solid CanvasText !important; forced-color-adjust:auto }
@@ -317,7 +320,7 @@ a:not([class]):hover{ background-size:100% 1px }
   linear-gradient(var(--nova-angle), transparent 0 6%, var(--nova-shard) 6% 14%, var(--nova-shard-2) 14% 19%, transparent 19%),
   /* the source: a soft bloom on the lit edge, above the fall */
   radial-gradient(ellipse 62% 78% at var(--nova-x) 14%, var(--nova-glow), transparent 68%),
-  linear-gradient(var(--nova-angle), var(--nova-a) 0%, var(--nova-b) 18%, var(--nova-c) 40%, var(--nova-d) 62%) }
+  linear-gradient(var(--nova-angle), var(--nova-a) 0%, var(--nova-b) var(--nova-b-at, 18%), var(--nova-c) var(--nova-c-at, 40%), var(--nova-d) var(--nova-d-at, 62%)) }
 .f-nova::after{ background:
   var(--nova-grain),
   linear-gradient(var(--nova-angle), transparent 0 33%, var(--nova-edge) 33% 33.08%, transparent 33.08%),
@@ -479,12 +482,12 @@ select.f-input, .f-select{ appearance:none; -webkit-appearance:none; padding-rig
 .f-chip:hover{ color:var(--text); border-color:var(--text-ghost) }
 .f-chip.is-on{ background:var(--acc-soft); border-color:var(--acc-line); color:var(--acc) }
 .f-badge{ display:inline-flex; align-items:center; gap:var(--s-1); height:22px; padding:0 var(--s-3); border-radius:var(--r-pill);
-  font:500 var(--fs-chrome-xs)/1 var(--mono); letter-spacing:var(--tr-chrome-xs); text-transform:uppercase; white-space:nowrap; background:var(--surface-3); color:var(--text-dim) }
+  font:500 var(--fs-200)/1 var(--sans); white-space:nowrap; background:var(--surface-3); color:var(--text-dim) }   /* 1.10: a word, not a stamp */
 .f-badge--acc{ background:var(--acc-soft); color:var(--acc) }
 .f-badge--ok{ background:var(--ok-soft); color:var(--ok) }
 .f-badge--warn{ background:var(--warn-soft); color:var(--warn) }
 .f-badge--err{ background:var(--err-soft); color:var(--err) }
-.f-status{ display:inline-flex; align-items:center; gap:var(--s-2); white-space:nowrap; font:500 var(--fs-chrome-md)/1 var(--mono); color:var(--text-dim) }
+.f-status{ display:inline-flex; align-items:center; gap:var(--s-2); white-space:nowrap; font:500 var(--fs-200)/1 var(--sans); color:var(--text-dim) }
 .f-status::before{ content:""; width:8px; height:8px; border-radius:50%; background:var(--ok); box-shadow:0 0 0 0 var(--ok);
   animation:f-ping 2.4s var(--ease-out) infinite }
 .f-status--warn::before{ background:var(--warn); animation:none }
@@ -554,7 +557,7 @@ select.f-input, .f-select{ appearance:none; -webkit-appearance:none; padding-rig
 .f-tile svg{ width:15px; height:15px }
 .f-table-wrap{ overflow-x:auto; border-radius:var(--r-lg); border:var(--hair) solid var(--line); background:var(--surface) }
 .f-table{ width:100%; border-collapse:collapse; font-size:var(--fs-text-sm) }
-.f-table th{ text-align:left; font:500 var(--fs-chrome-xs)/1 var(--mono); letter-spacing:var(--tr-chrome-xs); text-transform:uppercase; color:var(--text-dim);
+.f-table th{ text-align:left; font:500 var(--fs-200)/1 var(--sans); color:var(--text-dim);
   padding:var(--s-4) var(--s-5); border-bottom:var(--hair) solid var(--line); background:var(--surface-2) }
 .f-table td{ padding:var(--s-4) var(--s-5); border-bottom:var(--hair) solid var(--line) }
 .f-table tr:last-child td{ border-bottom:0 }
@@ -578,7 +581,7 @@ button.f-nav__item{ width:100%; border:0; background:none; text-align:left }   /
 .f-nav__item.is-on{ color:var(--text); background:light-dark(var(--surface), var(--surface-3)); box-shadow:var(--shadow-4) }
 .f-nav__item.is-on svg{ color:var(--acc) }
 .f-nav__item .f-count{ margin-left:auto }
-.f-nav__group{ padding:var(--s-5) var(--s-4) var(--s-2) }
+.f-nav__group{ padding:var(--s-5) var(--s-4) var(--s-2); color:var(--text-dim); font:500 var(--fs-200)/var(--lh-200) var(--sans); letter-spacing:0; text-transform:none }
 
 .f-tabs{ display:flex; gap:var(--s-1); position:relative; border-bottom:var(--hair) solid var(--line) }
 .f-tabs button{ appearance:none; border:0; background:none; padding:var(--s-4) var(--s-4); font:500 var(--fs-text-sm)/1 var(--sans); color:var(--text-dim); cursor:pointer;
@@ -820,60 +823,128 @@ button.f-nav__item{ width:100%; border:0; background:none; text-align:left }   /
    Nova is the door's; the console's identity is the mark, the accent and
    the order of its panels.
 
-     .f-shell > .f-topbar, .f-irail, .f-main
+     .f-shell.f-shell--wide.f-nova.f-nova--fixed
+       .f-topbar     the product, its apps as tabs, search and the person
+       .f-irail      what the open app consists of, and nothing else
+       .f-main       the content, straight on Nova
+       .f-tabbar     below 1024, where there is one: the daily places
+
+   Two questions, two places (1.10): the top bar says WHICH app, the rail
+   WHICH PART of it. The rail never lists other apps. What is chosen looks
+   the same in both: a card that lies on top (1.9).
 */
+/* --dock-top/--dock-bottom: what the frame's own bars take from the window.
+   Whatever sticks inside .f-main counts from there, never from the edge. */
 :root{
-  --topbar-h: 48px;
-  --irail-w:  56px;
+  --topbar-h: 52px;
+  --irail-w:  64px;
+  --tabbar-h: 56px;
+  --dock-top: 0px;
+  --dock-bottom: 0px;
   --down:     light-dark(#2f63d8, #6ea0ff);   /* what comes in */
   --up:       light-dark(#7a3fe0, #b48cff);   /* what goes out */
 }
-.f-shell{ display:grid; grid-template-columns:var(--irail-w) minmax(0,1fr); grid-template-rows:var(--topbar-h) minmax(0,1fr);
+:root:has(.f-shell){ --dock-top:calc(var(--topbar-h) + env(safe-area-inset-top, 0px)) }
+.f-shell{ display:grid; grid-template-columns:var(--irail-w) minmax(0,1fr); grid-template-rows:auto minmax(0,1fr);
   min-height:100dvh; background:var(--bg) }
 
-/* the top bar: the product on the left, its apps as tabs, the person on the right */
-.f-topbar{ grid-column:1 / -1; position:sticky; top:0; z-index:30; display:flex; align-items:stretch; min-width:0;
+/* the way past the frame for a keyboard: there when it has the focus */
+.f-skip{ position:fixed; top:var(--s-3); left:var(--s-3); z-index:60; padding:var(--s-3) var(--s-4); border-radius:var(--r-control); background:var(--ink); color:var(--on-ink);
+  font:500 var(--fs-300)/1 var(--sans); transform:translateY(-200%) }
+.f-skip:focus{ transform:none }
+
+/* the top bar. The brand is as wide as the rail, so the tabs begin where the
+   content begins. */
+.f-topbar{ grid-column:1 / -1; position:sticky; top:0; z-index:30; display:flex; align-items:center; min-width:0;
+  height:calc(var(--topbar-h) + env(safe-area-inset-top, 0px)); padding-top:env(safe-area-inset-top, 0px);
   background:var(--card); border-bottom:var(--hair) solid var(--stroke-2) }
-.f-topbar__brand{ flex:none; display:flex; align-items:center; gap:var(--s-3); padding:0 var(--s-5) 0 18px; color:var(--text);
-  font:600 var(--fs-200)/1 var(--sans); letter-spacing:.24em; border-right:var(--hair) solid var(--stroke-3) }
-.f-topbar__brand .f-mark{ width:20px }
-.f-topbar__tabs{ display:flex; align-items:stretch; min-width:0; overflow-x:auto; scrollbar-width:none }
+.f-topbar__brand{ flex:none; box-sizing:border-box; width:var(--irail-w); display:flex; align-items:center; justify-content:center; gap:var(--s-3); height:100%; color:var(--text);
+  font:600 var(--fs-200)/1 var(--sans); letter-spacing:.24em }
+.f-topbar__brand .f-mark{ width:20px; flex:none }
+.f-topbar__brand > span{ display:none }
+.f-topbar__tabs{ flex:0 1 auto; display:flex; align-items:center; gap:var(--s-1); min-width:0; height:100%; margin-left:calc(var(--s-7) - var(--s-3)); padding-inline:2px; overflow-x:auto; scrollbar-width:none }
 .f-topbar__tabs::-webkit-scrollbar{ display:none }
-.f-apptab{ position:relative; flex:none; display:flex; align-items:center; gap:var(--s-3); padding:0 var(--s-5);
-  color:var(--text-dim); font:500 var(--fs-300)/1 var(--sans); white-space:nowrap; transition:color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease) }
-.f-apptab svg{ width:16px; height:16px; flex:none }
-.f-apptab:hover{ color:var(--text); background:var(--surface-2) }
-.f-apptab.is-on{ color:var(--acc); background:var(--bg) }
-.f-apptab.is-on::after{ content:""; position:absolute; left:0; right:0; bottom:-1px; height:2px; background:var(--acc) }
-.f-apptab__dot{ width:6px; height:6px; border-radius:50%; background:var(--ok) }
-.f-apptab__dot[data-state="warn"]{ background:var(--warn) } .f-apptab__dot[data-state="err"],.f-apptab__dot[data-state="down"]{ background:var(--err) }
+.f-apptab{ position:relative; flex:none; display:flex; align-items:center; gap:var(--s-2); height:36px; padding:0 var(--s-3); border-radius:var(--r-inner);
+  color:var(--text-dim); font:500 var(--fs-300)/1 var(--sans); white-space:nowrap; text-decoration:none; transition:color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease) }
+.f-apptab svg{ width:18px; height:18px; flex:none }
+/* its mark, with its state on the corner. Quiet means fine: no dot. */
+.f-apptab__logo{ position:relative; width:20px; height:20px; flex:none }
+.f-apptab__logo img{ width:100%; height:100%; display:block; border-radius:var(--r-small) }
+.f-apptab__dot{ width:8px; height:8px; flex:none; border-radius:50%; background:var(--warn) }
+.f-apptab__dot[data-state="ok"]{ display:none }
+.f-apptab__dot[data-state="err"],.f-apptab__dot[data-state="down"]{ background:var(--err) }
+.f-apptab__logo .f-apptab__dot{ position:absolute; right:-3px; top:-3px; box-shadow:0 0 0 2px var(--glass-solid) }
 .f-topbar__end{ margin-left:auto; flex:none; display:flex; align-items:center; gap:var(--s-2); padding:0 var(--s-4) }
+.f-topbar__end form{ display:flex; margin:0 }
+/* the way into the search: looks like a field, opens the search */
+.f-topbar__find{ flex:none; display:flex; align-items:center; gap:var(--s-3); height:34px; min-width:200px; padding:0 var(--s-2) 0 var(--s-3); border-radius:var(--r-inner);
+  border:var(--hair) solid var(--stroke-1); background:var(--surface); color:var(--text-dim); font:400 var(--fs-300)/1 var(--sans); text-decoration:none;
+  transition:border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease) }
+.f-topbar__find:hover{ color:var(--text); border-color:var(--text-ghost) }
+.f-topbar__find svg{ width:16px; height:16px; flex:none }
+.f-topbar__find > span{ flex:1 1 auto }
+.f-topbar__find .f-kbd{ flex:none; border:0; background:var(--surface-3); white-space:nowrap }
 .f-iconbtn{ width:32px; height:32px; display:grid; place-items:center; border:0; border-radius:50%; background:none; color:var(--text-dim); cursor:pointer;
   transition:color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease) }
 .f-iconbtn svg{ width:18px; height:18px }
 .f-iconbtn:hover{ color:var(--text); background:var(--surface-2) }
 .f-avatar{ width:30px; height:30px; display:grid; place-items:center; border-radius:50%; background:var(--acc-soft); color:var(--acc);
   font:600 var(--fs-200)/1 var(--sans); flex:none }
-a.f-avatar:hover{ box-shadow:0 0 0 2px var(--acc-line) }
+a.f-avatar:hover,button:hover > .f-avatar{ box-shadow:0 0 0 2px var(--acc-line) }
 
-/* the icon rail: one icon per part, the name as a tip */
-.f-irail{ position:sticky; top:var(--topbar-h); height:calc(100dvh - var(--topbar-h)); display:flex; flex-direction:column; align-items:center;
-  gap:2px; padding:var(--s-3) 0; background:var(--card); border-right:var(--hair) solid var(--stroke-2); z-index:20 }
-.f-irail__item{ position:relative; width:40px; height:40px; flex:none; display:grid; place-items:center; border-radius:var(--r-inner); color:var(--text-dim);
-  transition:color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease) }
-.f-irail__item svg{ width:20px; height:20px }
-.f-irail__item:hover{ color:var(--text); background:var(--surface-2) }
-.f-irail__item.is-on{ color:var(--acc); background:var(--acc-soft) }
-.f-irail__sep{ width:24px; height:var(--hair); margin:var(--s-2) 0; background:var(--stroke-2); flex:none }
-.f-irail__foot{ margin-top:auto; display:flex; flex-direction:column; align-items:center; gap:2px }
+/* the rail: the parts of the open app. .f-shell--wide shows their names and is
+   what an app starts with; without it there are marks only, the name as a tip. */
+.f-irail{ position:sticky; top:var(--dock-top); height:calc(100dvh - var(--dock-top)); display:flex; flex-direction:column; align-items:center;
+  gap:var(--s-0); padding:var(--s-4) 0 var(--s-3); background:var(--card); border-right:var(--hair) solid var(--stroke-2); z-index:20 }
+.f-irail__head{ flex:none; display:flex; align-items:center; gap:var(--s-3); min-height:36px; margin-bottom:var(--s-2); color:var(--text); font:600 var(--fs-300)/1 var(--sans); text-decoration:none }
+.f-irail__head img{ width:24px; height:24px; flex:none; border-radius:var(--r-control) }
+.f-irail__head svg{ width:20px; height:20px; flex:none }
+.f-irail__item{ position:relative; width:40px; height:36px; flex:none; display:flex; align-items:center; justify-content:center; gap:var(--s-3); border-radius:var(--r-inner); color:var(--text-dim);
+  text-decoration:none; transition:color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease) }
+.f-irail__item svg{ width:18px; height:18px; flex:none }
+.f-irail__label,.f-irail__group{ display:none }
+.f-irail__count{ position:absolute; top:0; right:0; min-width:16px; height:16px; padding:0 var(--s-1); border-radius:var(--r-pill); background:var(--err); color:var(--bg);
+  font:600 var(--fs-100)/16px var(--sans); font-variant-numeric:tabular-nums; text-align:center }
+.f-irail__sep{ align-self:stretch; height:var(--hair); margin:var(--s-3); background:var(--stroke-2); flex:none }
+.f-irail__foot{ margin-top:auto; padding-top:var(--s-3); display:flex; flex-direction:column; align-items:center; gap:var(--s-0) }
+.f-irail__foot form{ margin:0 }
+.f-irail__toggle{ border:0; background:none; cursor:pointer; font:inherit }
+/* hover is half a step, chosen is a card on top: tab and rail alike */
+:is(.f-apptab,.f-irail__item):hover{ color:var(--text); background:light-dark(color-mix(in oklch, var(--surface) 60%, transparent), color-mix(in oklch, var(--surface-3) 50%, transparent)) }
+:is(.f-apptab,.f-irail__item).is-on{ color:var(--text); background:light-dark(var(--card), var(--surface-3)); box-shadow:var(--shadow-4) }
+:is(.f-apptab,.f-irail__item).is-on > :is(svg,.fa){ color:var(--acc) }
 [data-tip]::after{ content:attr(data-tip); position:absolute; left:calc(100% + 10px); top:50%; transform:translate(-4px,-50%); opacity:0; pointer-events:none;
   padding:6px 10px; border-radius:var(--r-control); background:var(--ink); color:var(--on-ink); white-space:nowrap;
   font:500 var(--fs-200)/1 var(--sans); box-shadow:var(--shadow-8); transition:opacity var(--dur-1) var(--ease), transform var(--dur-2) var(--ease-out); z-index:40 }
 [data-tip]:hover::after,[data-tip]:focus-visible::after{ opacity:1; transform:translate(0,-50%) }
 
-.f-main{ min-width:0; display:grid; gap:var(--s-4); align-content:start; padding:var(--s-5) var(--s-6) var(--s-8) }
+@media (min-width: 1024px){
+  .f-shell--wide{ --irail-w:216px }
+  .f-shell--wide .f-topbar__brand{ justify-content:flex-start; padding:0 var(--s-3) 0 calc(var(--s-3) + var(--s-4)) }
+  .f-shell--wide .f-topbar__brand > span{ display:block }
+  .f-shell--wide .f-irail{ align-items:stretch; padding-inline:var(--s-3); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin }
+  .f-shell--wide .f-irail__head{ padding:0 var(--s-3) }
+  .f-shell--wide .f-irail__item{ width:auto; justify-content:flex-start; padding:0 var(--s-3) }
+  .f-shell--wide .f-irail__label{ display:block; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:500 var(--fs-300)/var(--lh-300) var(--sans) }
+  .f-shell--wide .f-irail__head .f-irail__label{ font-weight:600 }
+  .f-shell--wide .f-irail__group{ display:block; flex:none; padding:var(--s-4) var(--s-3) var(--s-1); color:var(--text-dim); font:500 var(--fs-200)/var(--lh-200) var(--sans);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .f-shell--wide .f-irail__count{ position:static; margin-left:auto; min-width:20px; height:20px; padding:0 var(--s-2); line-height:20px; background:var(--err-soft); color:var(--err); font-size:var(--fs-200) }
+  .f-shell--wide .f-irail__foot{ align-items:stretch }
+  .f-shell--wide .f-irail [data-tip]::after{ display:none }
+  .f-shell--wide .f-irail__toggle{ width:100% }
+  .f-shell--wide .f-irail__toggle svg{ transform:scaleX(-1) }
+  .f-tabbar{ display:none }
+}
+/* many apps on a middling window: the open one keeps its name, the others
+   their mark (title="" says the rest) */
+@media (min-width: 1024px) and (max-width: 1365px){
+  .f-topbar__tabs:has(> :nth-child(7)) > .f-apptab:not(.is-on) > .f-apptab__name{ display:none }
+}
+
+.f-main{ position:relative; min-width:0; display:grid; gap:var(--s-5); align-content:start; padding:var(--s-6) var(--s-7) var(--s-9) }
 .f-main__head{ display:flex; align-items:center; gap:var(--s-4); min-height:32px; flex-wrap:wrap }
-.f-main__title{ font:600 var(--fs-500)/var(--lh-500) var(--sans) }
+.f-main__title{ font:600 var(--fs-600)/var(--lh-600) var(--sans); letter-spacing:var(--tr-head) }
 .f-main__head > :last-child:not(:first-child):not(.f-panel__meta){ margin-left:auto }
 
 /* a panel: a region with a title row. No shadow, no tint. */
@@ -895,11 +966,11 @@ a.f-avatar:hover{ box-shadow:0 0 0 2px var(--acc-line) }
 .f-panel > .f-card__foot{ margin:auto calc(-1 * var(--s-5)) calc(-1 * var(--s-5)) }
 
 /* small time and filter pills, one of them on */
-.f-pills{ display:inline-flex; align-items:center; gap:2px }
-.f-pills > *{ height:26px; display:inline-flex; align-items:center; padding:0 10px; border-radius:var(--r-pill); color:var(--text-dim);
+.f-pills{ display:inline-flex; align-items:center; gap:2px; max-width:100%; overflow-x:auto; scrollbar-width:none; padding:3px; border-radius:var(--r-card); background:var(--surface-2); border:var(--hair) solid var(--stroke-2) }
+.f-pills > *{ flex:none; height:26px; display:inline-flex; align-items:center; padding:0 var(--s-4); border-radius:var(--r-inner); white-space:nowrap; color:var(--text-dim);
   font:500 var(--fs-200)/1 var(--sans); transition:color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease) }
-.f-pills > *:hover{ color:var(--text); background:var(--surface-2) }
-.f-pills > .is-on{ color:var(--on-acc); background:var(--acc-fill) }
+.f-pills > *:hover{ color:var(--text) }
+.f-pills > .is-on{ color:var(--text); background:light-dark(var(--card), var(--surface-3)); box-shadow:var(--shadow-2) }   /* chosen looks the same everywhere (1.10) */
 
 /* key and value, the value on the right: a summary column's lines */
 .f-kv{ margin:0; display:grid }
@@ -969,93 +1040,86 @@ a.f-tilebtn:hover .f-tilebtn__icon{ border-color:var(--acc); color:var(--acc) }
 
 @media (max-width: 1365px){ .f-split{ grid-template-columns:260px minmax(0,1fr) } }
 @media (max-width: 1023px){
-  .f-shell{ grid-template-columns:minmax(0,1fr); grid-template-rows:var(--topbar-h) auto minmax(0,1fr) }
-  .f-irail{ position:sticky; top:var(--topbar-h); height:auto; flex-direction:row; justify-content:flex-start; overflow-x:auto; scrollbar-width:none;
-    padding:var(--s-1) var(--s-3); border-right:0; border-bottom:var(--hair) solid var(--stroke-2) }
-  .f-irail__sep{ width:var(--hair); height:24px; margin:0 var(--s-2) }
-  .f-irail__foot{ margin:0 0 0 auto; flex-direction:row }
+  .f-shell{ grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) }
+  .f-topbar__brand{ width:auto; padding:0 var(--s-2) 0 var(--page-pad) }
+  .f-topbar__tabs{ flex:1 1 auto; margin-left:0 }
+  .f-topbar__end{ padding:0 var(--page-pad) 0 var(--s-2) }
+  .f-topbar__find{ min-width:0; width:36px; padding:0; justify-content:center }
+  .f-topbar__find > :not(svg){ display:none }
+  .f-apptab{ height:40px }
+  /* the rail lies down: one line to swipe, every part with its name */
+  .f-irail{ position:static; height:auto; flex-direction:row; justify-content:flex-start; gap:var(--s-1); overflow-x:auto; scrollbar-width:none;
+    padding:var(--s-2) var(--page-pad); border-right:0; border-bottom:var(--hair) solid var(--stroke-2) }
+  .f-irail::-webkit-scrollbar{ display:none }
+  .f-irail__item{ width:auto; height:40px; padding:0 var(--s-3); gap:var(--s-2) }
+  .f-irail__label{ display:block; white-space:nowrap; font:500 var(--fs-300)/var(--lh-300) var(--sans) }
+  .f-irail__count{ position:static }
+  .f-irail__sep,.f-irail__head,.f-irail__toggle{ display:none }
+  .f-irail__foot{ margin:0 0 0 auto; padding:0; flex-direction:row }
   [data-tip]::after{ display:none }
+  /* the thumb gets a bar at the bottom: four places at most, each with its name */
+  :root:has(.f-tabbar){ --dock-bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)) }
+  .f-shell:has(.f-tabbar){ padding-bottom:var(--dock-bottom) }
+  .f-shell:has(.f-tabbar) .f-irail__item--dock{ display:none }      /* it has its place at the thumb */
+  .f-irail:not(:has(.f-irail__item:not(.f-irail__item--dock, .f-irail__toggle))){ display:none }
+  .f-tabbar{ position:fixed; inset:auto 0 0; z-index:30; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
+    height:calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); padding-bottom:env(safe-area-inset-bottom, 0px); background:var(--card); border-top:var(--hair) solid var(--stroke-2) }
+  .f-tabbar > *{ position:relative; display:grid; place-content:center; justify-items:center; gap:var(--s-1); min-width:0; padding:0; border:0; background:none; color:var(--text-dim);
+    font:500 11px/14px var(--sans); text-decoration:none; cursor:pointer }
+  .f-tabbar svg{ width:22px; height:22px }
+  .f-tabbar .is-on{ color:var(--acc) }
+  .f-tabbar .f-irail__count{ position:absolute; right:auto; top:var(--s-1); left:calc(50% + 6px); min-width:18px; height:18px; line-height:18px }
   .f-split{ grid-template-columns:minmax(0,1fr) }
   .f-split > aside{ order:2 }   /* the summary follows the work on a narrow screen */
-  .f-topbar__brand span{ display:none }
 }
 @media (max-width: 639px){
-  .f-main{ padding:var(--s-4) var(--page-pad) var(--s-8) }
+  .f-main{ padding:var(--s-5) var(--page-pad) var(--s-8) }
   .f-tilegroup{ padding:0 }
   .f-tilegroup + .f-tilegroup{ border-left:0; border-top:var(--hair) solid var(--stroke-3); padding-top:var(--s-4) }
   .f-tilegroups{ flex-direction:column }
 }
 
-/* ---------------- 1.5.1: the console on Nova ----------------
-   The wallpaper is back behind the console: static (no --live), fixed to the
-   window, veiled towards the right. Top bar and icon rail are glass over it;
-   nothing moves under them, so the blur cannot flicker. Panels stay opaque:
-   Nova shows in the gaps and through the frame, never under text.
-     .f-shell.f-nova.f-nova--fixed.f-nova--veil */
-.f-shell.f-nova{ background:var(--nova-d) }
-.f-shell.f-nova--veil::after{ background:
+/* ---------------- 1.5.1, 1.10: the console on Nova ----------------
+   Nova stands behind the whole window (static, no --live, fixed) and its
+   light reaches across it, not only behind the rail. Top bar and rail are one
+   piece of glass; nothing moves under it, so the blur cannot flicker. The
+   content has no ground, no edge and no shadow of its own: what one reads at
+   length lies on cards that let Nova through (--pane), never blurred, for
+   they scroll. */
+.f-shell.f-nova{ background:var(--nova-d); --nova-b-at:30%; --nova-c-at:64%; --nova-d-at:96% }
+.f-shell.f-nova::after{ background:
   var(--nova-grain),
-  linear-gradient(90deg, transparent 0%,
-    color-mix(in srgb, var(--nova-d) 10%, transparent) 20%,
-    color-mix(in srgb, var(--nova-d) 30%, transparent) 40%,
-    color-mix(in srgb, var(--nova-d) 52%, transparent) 62%,
-    color-mix(in srgb, var(--nova-d) 70%, transparent) 84%,
-    color-mix(in srgb, var(--nova-d) 78%, transparent) 100%),
-  linear-gradient(var(--nova-angle), transparent 0 33%, var(--nova-shard-2) 33% 36%, transparent 36%);
-  background-size:180px 180px, auto, auto }
-.f-shell.f-nova > .f-topbar,.f-shell.f-nova > .f-irail{ background:var(--glass-hi);
-  -webkit-backdrop-filter:var(--blur-2); backdrop-filter:var(--blur-2); border-color:var(--glass-line) }
-.f-shell.f-nova .f-apptab.is-on{ background:color-mix(in srgb, var(--card) 70%, transparent) }
-.f-shell.f-nova .f-topbar__brand{ border-color:var(--glass-line) }
-/* a title that sits on Nova directly gets the sheen and a quiet meta */
-.f-shell.f-nova .f-main__title,.f-shell.f-nova .top .f-main__title{ background:linear-gradient(100deg, var(--text) 0 45%, color-mix(in srgb, var(--acc) 70%, var(--text)) 100%);
-  -webkit-background-clip:text; background-clip:text; color:transparent }
-@media (forced-colors: active){ .f-shell.f-nova .f-main__title{ background:none; color:CanvasText } }
+  linear-gradient(var(--nova-angle), transparent 0 33%, var(--nova-edge) 33% 33.08%, var(--nova-shard-2) 33.08% 38%, transparent 38%),
+  linear-gradient(var(--nova-angle), transparent 0 47%, color-mix(in srgb, var(--nova-silver) 55%, transparent) 47% 47.1%, transparent 47.1%),
+  linear-gradient(var(--nova-angle), transparent 0 58%, color-mix(in srgb, var(--nova-line) 55%, transparent) 58% 58.12%, var(--nova-shard-2) 58.12% 66%, transparent 66%),
+  linear-gradient(var(--nova-angle), transparent 0 79%, color-mix(in srgb, var(--nova-silver) 55%, transparent) 79% 79.1%, color-mix(in srgb, var(--nova-shard-2) 60%, transparent) 79.1% 84%, transparent 84%);
+  background-size:180px 180px, auto, auto, auto, auto }
+:root[data-wallpaper="off"] .f-shell.f-nova{ background:var(--bg-frame) }
+.f-shell.f-nova > :is(.f-topbar,.f-irail,.f-tabbar){ background:var(--glass-hi); border-color:var(--glass-line);
+  -webkit-backdrop-filter:var(--blur-2); backdrop-filter:var(--blur-2) }
+.f-shell.f-nova > .f-main :is(.f-panel,.f-card,.f-band,.f-table-wrap){ background:var(--pane) }
+.f-shell.f-nova > .f-main :is(.f-panel,.f-card,.f-band) :is(.f-panel,.f-card,.f-band,.f-table-wrap){ background:none }
+:root[data-wallpaper="off"] .f-shell.f-nova > .f-main{ --pane:var(--card) }
+/* text straight on Nova: short, solid, and a step stronger than on a card */
+.f-shell.f-nova > .f-main > .f-main__head{ --text-dim:var(--on-nova); --text-ghost:var(--on-nova) }
+@media (forced-colors: active){
+  .f-topbar,.f-irail,.f-tabbar{ border:1px solid CanvasText }
+  :is(.f-apptab,.f-irail__item,.f-tabbar > *,.f-browse__opt).is-on{ outline:2px solid Highlight; outline-offset:-2px }
+  .f-apptab__dot{ forced-color-adjust:none; background:CanvasText } .f-apptab__dot[data-state="err"],.f-apptab__dot[data-state="down"]{ border-radius:0 }
+}
 
 /* ---------------- 1.5.2: marks, and titles that read on Nova ----------------
    A thing that brings its own mark shows it: the tile holds the logo edge to
    edge, the top bar's tab shows it small with the state dot on its corner. */
 .f-tile--logo{ padding:0; background:none; overflow:hidden }
 .f-tile--logo img{ width:100%; height:100%; display:block; border-radius:inherit }
-.f-apptab__logo{ position:relative; width:18px; height:18px; flex:none }
-.f-apptab__logo img{ width:100%; height:100%; display:block; border-radius:4px }
-.f-apptab__logo .f-apptab__dot{ position:absolute; right:-3px; bottom:-3px; width:7px; height:7px; box-shadow:0 0 0 2px var(--card) }
-/* Text that lies on Nova itself (page titles and their lines, outside any
-   panel) is solid, a step stronger, and lifted by a soft shadow in the
-   ground's colour. No gradients there: violet on violet does not read. */
-.f-shell.f-nova .f-main__title,.f-shell.f-nova .top .f-main__title{ background:none; -webkit-background-clip:border-box; background-clip:border-box; color:var(--text) }
-/* 1.5.3: no glow. One line of meta under a title on Nova, in --text. */
-.f-shell.f-nova .f-main > .f-main__head .f-panel__meta,.f-shell.f-nova .f-main > .top .f-panel__meta{ color:var(--text) }
-
-/* ---------------- 1.5.3: a rail you may widen, big screens, faces ----------------
-   The icon rail stays narrow unless a person widens it; then every icon has
-   its name beside it and the groups their titles. The choice is theirs and is
-   kept (Lucent: a cookie, so the page arrives already right).
-     .f-shell.f-shell--wide */
-.f-irail__label,.f-irail__group{ display:none }
-.f-shell--wide{ --irail-w:224px }
-.f-shell--wide .f-irail{ align-items:stretch; padding:var(--s-3) var(--s-3) }
-.f-shell--wide .f-irail__item{ width:auto; justify-content:flex-start; gap:var(--s-3); padding:0 var(--s-3); grid-auto-flow:column; display:flex; align-items:center }
-.f-shell--wide .f-irail__label{ display:block; font:500 var(--fs-300)/1 var(--sans); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0 }
-.f-shell--wide .f-irail__group{ display:block; padding:var(--s-4) var(--s-3) var(--s-1); color:var(--text-dim); font:500 var(--fs-200)/var(--lh-200) var(--sans);
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.f-shell--wide .f-irail__sep{ display:none }
-.f-shell--wide .f-irail__foot{ align-items:stretch }
-.f-shell--wide [data-tip]::after{ display:none }
-.f-irail__toggle svg{ transition:transform var(--dur-2) var(--ease-out) }
-.f-shell--wide .f-irail__toggle svg{ transform:scaleX(-1) }
-@media (max-width: 1023px){
-  .f-shell--wide .f-irail{ padding:var(--s-1) var(--s-3) }
-  .f-shell--wide .f-irail__label,.f-shell--wide .f-irail__group{ display:none }
-  .f-shell--wide .f-irail__item{ width:40px; justify-content:center; padding:0 }
-  .f-irail__toggle{ display:none }
-}
-
+/* ---------------- 1.5.3: big screens, faces ---------------- */
 /* big screens: the work gets room, the summary a little more */
 @media (min-width: 1920px){
-  .f-main{ padding:var(--s-6) var(--s-8) var(--s-9) }
+  .f-main{ padding:var(--s-7) var(--s-8) var(--s-9) }
+  .f-topbar__tabs{ margin-left:calc(var(--s-8) - var(--s-3)) }
   .f-split{ grid-template-columns:360px minmax(0,1fr); gap:var(--s-5) }
-  .f-main,.f-split > *{ gap:var(--s-5) }
+  .f-main{ gap:var(--s-6) } .f-split > *{ gap:var(--s-5) }
 }
 
 /* a face: a picture when there is one, the initial when there is not */
@@ -1209,3 +1273,95 @@ a.f-ring__row:hover,.f-ring__row:hover{ background:var(--surface-2) }
 @media (forced-colors: active){
   .f-cols__bar,.f-bar__fill{ fill:CanvasText } .f-ring__seg{ stroke:CanvasText } .f-ring__sw{ background:CanvasText }
 }
+
+/* ---- 1.10: figures side by side are ONE panel ----
+   Cells part by hairlines, however they wrap. The state of a figure is a dot
+   before its note and the word in it, never a stripe along a box. */
+.f-band{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 150px), 1fr)); overflow:clip;
+  background:var(--card); border:var(--hair) solid var(--stroke-2); border-radius:var(--r-card) }
+.f-band > *{ display:grid; align-content:start; gap:var(--s-0); min-width:0; padding:var(--s-4) var(--s-5); color:inherit; text-decoration:none;
+  box-shadow:0 0 0 var(--hair) var(--stroke-3); transition:background-color var(--dur-1) var(--ease) }
+a.f-band__cell:hover{ background:var(--surface-2) }
+.f-band__label,.f-band__note{ color:var(--text-dim); font:400 var(--fs-200)/var(--lh-200) var(--sans) }
+.f-band :is(dt,dd){ margin:0 } .f-band__value small{ color:var(--text-dim); font:400 var(--fs-200)/1 var(--sans) }
+.f-band__value{ color:var(--text); font:600 var(--fs-500)/var(--lh-500) var(--sans); font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+[data-tone]{ --_t:var(--acc) } [data-tone="ok"]{ --_t:var(--ok) } [data-tone="warn"]{ --_t:var(--warn) } [data-tone="err"]{ --_t:var(--err) }
+.f-band [data-tone]::before{ content:""; display:inline-block; width:7px; height:7px; margin-right:var(--s-2); border-radius:50%; background:var(--_t); vertical-align:1px }
+
+/* ---- 1.10: the ledger ----
+   Things of one kind that each have a name, a few figures and a state: one
+   row each, the figures on shared columns, so the eye compares downwards.
+   It answers to its own width, not the window's: it works in a side column. */
+.f-ledger{ container-type:inline-size; display:grid }
+/* in a panel the rows run from edge to edge */
+.f-panel--flush{ gap:var(--s-2); padding-bottom:0; overflow:clip }
+.f-panel--flush > .f-ledger{ margin-inline:calc(-1 * var(--s-5)); border-top:var(--hair) solid var(--stroke-3) }
+.f-ledger__row{ position:relative; display:grid; grid-template-columns:minmax(0,5fr) minmax(0,8fr) minmax(112px,auto); gap:var(--s-3) var(--s-5); align-items:center;
+  padding:var(--s-4) var(--s-5); transition:background-color var(--dur-1) var(--ease) }
+.f-ledger__row + .f-ledger__row{ border-top:var(--hair) solid var(--stroke-3) }
+.f-ledger__row:hover{ background:var(--surface-2) }
+.f-ledger__figs{ align-items:end; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:var(--s-3) var(--s-4); margin:0 }
+.f-ledger__figs > div{ display:flex; flex-direction:column-reverse; min-width:0 }
+.f-ledger__figs :is(dt,dd){ margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.f-ledger__figs dt{ white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical }
+.f-ledger__figs dt{ color:var(--text-dim); font:400 var(--fs-200)/var(--lh-200) var(--sans) }
+.f-ledger__figs dd{ color:var(--text); font:600 var(--fs-300)/var(--lh-300) var(--sans); font-variant-numeric:tabular-nums }
+.f-ledger__figs dd small{ color:var(--text-dim); font-weight:400 }
+.f-ledger__state{ grid-column:-2 / -1; justify-self:end }   /* the last column, also without figures */
+@container (max-width: 720px){
+  .f-ledger__row{ grid-template-columns:minmax(0,1fr) auto }
+  .f-ledger__figs{ grid-column:1 / -1; grid-row:2 }
+}
+@container (max-width: 440px){ .f-ledger__figs{ grid-template-columns:repeat(2, minmax(0,1fr)) } }
+
+/* ---- 1.10: the line between the figures and the list ----
+   Always in this order: the search, the views of the list, how many there are.
+   It stands on Nova, for it speaks for everything under it. */
+.f-toolbar{ display:flex; flex-wrap:wrap; align-items:center; gap:var(--s-3); min-width:0 }
+.f-toolbar > .f-find{ flex:1 1 280px; max-width:560px }
+.f-toolbar__n{ margin-left:auto; color:var(--on-nova, var(--text-dim)); font:400 var(--fs-200)/var(--lh-200) var(--sans); font-variant-numeric:tabular-nums }
+.f-find{ position:relative; display:flex; align-items:center; gap:var(--s-2); min-width:0; margin:0 }
+.f-find > svg{ position:absolute; left:var(--s-3); top:50%; width:16px; height:16px; transform:translateY(-50%); color:var(--text-dim); pointer-events:none }
+.f-find > .f-input{ flex:1 1 auto; min-width:0; width:100%; padding-left:calc(var(--s-3) + 16px + var(--s-2)); text-overflow:ellipsis }
+.f-find > .f-btn{ flex:none }
+
+/* ---- 1.10: a list with its filters beside it ----
+   Wide: the filters are a quiet column without a box or a scrollbar of its
+   own, the things start at the top. Narrow: one swipeable line per filter above the list. */
+.f-browse{ container-type:inline-size }
+.f-browse__in{ display:grid; gap:var(--s-5) }
+.f-browse__filters{ display:grid; gap:var(--s-2); min-width:0 }
+.f-browse__group{ display:flex; align-items:center; gap:var(--s-1); min-width:0; overflow-x:auto; scrollbar-width:none }
+.f-browse__label{ flex:none; min-width:9ch; color:var(--text-dim); font:500 var(--fs-200)/var(--lh-200) var(--sans) }
+.f-browse__opt{ flex:none; display:flex; align-items:center; gap:var(--s-2); min-height:30px; padding:0 var(--s-3); border-radius:var(--r-control); color:var(--text);
+  font:400 var(--fs-300)/var(--lh-300) var(--sans); text-decoration:none; transition:background-color var(--dur-1) var(--ease) }
+.f-browse__opt > span:last-child{ color:var(--text-dim); font-size:var(--fs-200); font-variant-numeric:tabular-nums }
+.f-browse__opt:hover{ background:var(--surface-2) }
+.f-browse__opt.is-on{ background:var(--acc-soft); color:var(--acc) }
+.f-browse__opt.is-on > span:last-child{ color:inherit }
+/* narrow, the filters wait behind one switch (a checkbox, no script); a
+   filter in use stays in sight */
+.f-browse__switch{ position:absolute; opacity:0; pointer-events:none }
+.f-browse__toggle{ justify-self:start; display:inline-flex; align-items:center; gap:var(--s-2); min-height:36px; padding:0 var(--s-3); border:var(--hair) solid var(--stroke-1); border-radius:var(--r-control);
+  color:var(--text); font:500 var(--fs-200)/1 var(--sans); cursor:pointer }
+.f-browse__toggle svg{ width:14px; height:14px; rotate:90deg }
+.f-browse__switch:checked + .f-browse__toggle svg{ rotate:-90deg }
+.f-browse__switch:focus-visible + .f-browse__toggle{ box-shadow:var(--ring) }
+@container (max-width: 899.98px){ .f-browse__switch:not(:checked) ~ .f-browse__group:not(:has(.is-on)){ display:none } }
+.f-browse__main{ display:grid; gap:var(--s-3); align-content:start; min-width:0 }
+@container (min-width: 900px){
+  .f-browse__in:has(> .f-browse__filters){ grid-template-columns:200px minmax(0,1fr); gap:var(--s-7); align-items:start }
+  .f-browse__filters{ gap:var(--s-5) }
+  .f-browse__switch,.f-browse__toggle{ display:none }
+  .f-browse__group{ display:grid; gap:0; overflow:visible }
+  .f-browse__label{ padding:0 var(--s-3) var(--s-1) }
+  .f-browse__opt{ justify-content:space-between }
+}
+
+/* ---- 1.10: rows without a mark ----
+   A mark tells things apart. Where every row would carry the same one, it goes. */
+.f-row--bare{ grid-template-columns:minmax(0,1fr) auto }
+
+/* ---- 1.10: nothing there yet ----
+   A sentence in the place of the list, and the way out of it. No box in the box. */
+.f-empty{ margin:0; padding:var(--s-3) 0; color:var(--text-dim); font:400 var(--fs-300)/var(--lh-300) var(--sans); max-width:var(--read-max) }
