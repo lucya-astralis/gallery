@@ -4,6 +4,8 @@
 along on their base's chip — a new region (Sendai) and a revisit of a leg
 already done (Sapporo)."""
 
+from datetime import datetime
+
 from aperture import trips
 
 
@@ -48,3 +50,36 @@ def test_side_trips_start_from_a_leg_and_end_after_they_start():
     for side in TRIP["side_trips"]:
         assert side["from"] in legs
         assert side["start"] <= side.get("arrive", side["start"]) < side["end"]
+
+
+def test_the_trip_is_over_when_the_flight_home_has_left_by_japans_clock():
+    at = lambda s: datetime.fromisoformat(s)
+    assert not trips.is_over(TRIP, at("2027-01-01T10:44:00+09:00"))
+    assert trips.is_over(TRIP, at("2027-01-01T10:46:00+09:00"))
+    assert trips.is_over(TRIP, at("2027-01-01T02:46:00+01:00"))      # the same minute in Berlin
+
+
+def test_a_stay_counts_its_first_and_last_day():
+    assert trips._days("2026-08-10", "2026-08-16T14:30:00") == 7
+    assert trips._days("2026-10-03T04:00:00", "2026-10-03T21:40:00") == 1
+
+
+def _trip_page(client, monkeypatch, over):
+    """The dashboard on an album the fixture archive has."""
+    monkeypatch.setitem(trips.TRIPS, "berlin", {**TRIP, "stops": TRIP["stops"], "side_trips": TRIP["side_trips"]})
+    monkeypatch.setattr(trips, "is_over", lambda cfg, now=None: over)
+    return client.get("/album/berlin").text
+
+
+def test_a_trip_that_is_over_looks_back(client, monkeypatch):
+    page = _trip_page(client, monkeypatch, True)
+    assert "data-over" in page and 'class="g-trip__sum"' in page and "<dd>146</dd>" in page
+    for gone in ("data-cd=", "data-trip-clock", "data-stop-wx", "g-flight"):
+        assert gone not in page, gone
+
+
+def test_a_trip_underway_still_counts(client, monkeypatch):
+    page = _trip_page(client, monkeypatch, False)
+    assert "data-over" not in page and "g-trip__sum" not in page
+    for there in ("data-cd=", "data-trip-clock", "data-stop-wx", "g-flight"):
+        assert there in page, there

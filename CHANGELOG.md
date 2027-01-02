@@ -18,6 +18,23 @@ notes are never one commit apart.
 
 ---
 
+## 3.5.0 — 2027-01-02
+
+**A trip that is over looks back.** Until now the trip dashboard stayed on a
+countdown of zeros, with Japan's clock and today's weather running on.
+
+* Once the last stop has ended (`trips.is_over`, by Japan's clock) the
+  dashboard shows what the trip came to: days, legs, side trips, photos.
+  Every stay says how long it was, pictures are larger, and the route and
+  the map wear the album's colour. Clock, weather and flight numbers go, and
+  the page no longer asks for the weather or ticks every second.
+* `/api/album/…` adds `over`, `days` and `count` to `trip`, and `days` to
+  each stop and side trip.
+* A folder the trip's cards already lead to is not listed again under
+  *Folders*.
+* Two or more featured albums fill the row; the label on an album's reel is
+  readable on every photo, and is not repeated under it.
+
 ## 3.4.0 — 2026-11-20
 
 **The gallery on Facet 1.8: Nova with depth.** The backdrop behind the

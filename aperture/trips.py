@@ -12,6 +12,7 @@ import json
 import threading
 import time
 import urllib.request
+from datetime import date, datetime, timedelta, timezone
 
 from . import albums, brand, i18n
 
@@ -98,6 +99,24 @@ TRIPS: dict[str, dict] = {
 }
 
 
+# the itinerary's clock: Japan has one zone and no summer time
+JST = timezone(timedelta(hours=9))
+
+
+def _days(start: str, end: str) -> int:
+    """Calendar days from `start` to `end`, both counted ("10-16 Aug" is 7)."""
+    return max(1, (date.fromisoformat(end[:10]) - date.fromisoformat(start[:10])).days + 1)
+
+
+def is_over(cfg: dict, now: datetime | None = None) -> bool:
+    """True once the last stop has ended, the flight home left. The dashboard
+    then looks back: totals instead of a countdown, no clock, no weather."""
+    if not cfg.get("stops"):
+        return False
+    end = datetime.fromisoformat(cfg["stops"][-1]["end"]).replace(tzinfo=JST)
+    return (now or datetime.now(JST)) > end
+
+
 def trip_for_album(album: str, lang: str = i18n.DEFAULT_LANG) -> dict | None:
     """Render-ready trip dashboard for `album`, or None when the album has
     no configured trip. Matched on the lower-cased album path. Each stop is
@@ -122,6 +141,7 @@ def trip_for_album(album: str, lang: str = i18n.DEFAULT_LANG) -> dict | None:
             "end": s["end"],
             "start_h": i18n.fmt_date(lang, s["start"]),
             "end_h": i18n.fmt_date(lang, s["end"]),
+            "days": _days(s["start"], s["end"]),
             "href": f"/album/{sub}" if count else None,
             "cover": card["cover"] if card else None,
             "count": count,
@@ -147,6 +167,7 @@ def trip_for_album(album: str, lang: str = i18n.DEFAULT_LANG) -> dict | None:
             "arrive_h": i18n.fmt_date(lang, arrive),
             # one date for a day trip, a span for anything longer
             "end_h": i18n.fmt_date(lang, s["end"]) if s["end"][:10] != arrive[:10] else None,
+            "days": _days(arrive, s["end"]),
             "flights": [dict(zip(("no", "from", "dep", "to", "arr"), f))
                         for f in s.get("flights") or []],
             "href": f"/album/{sub}" if count else None,
@@ -159,6 +180,9 @@ def trip_for_album(album: str, lang: str = i18n.DEFAULT_LANG) -> dict | None:
         "jp": cfg.get("jp", ""),
         "depart": cfg["depart"],
         "depart_h": i18n.fmt_date(lang, cfg["depart"]),
+        "over": is_over(cfg),
+        "days": _days(cfg["depart"], cfg["stops"][-1]["end"]) if cfg["stops"] else 0,
+        "count": albums.album_card(album)["count"],
         "stops": stops,
         "side_trips": side_trips,
     }

@@ -10,17 +10,35 @@
    State colour is the accent for "now" and Facet's ok for "done"; every
    colour has a word or a shape beside it (the badge, the dot, the fill).
    The map is the generated _trip_map.html from the kept templates, so
-   tools/generate_trip_map.py stays its one source; trip.css styles it. #}
+   tools/generate_trip_map.py stays its one source; trip.css styles it.
+
+   Once the trip is over (trip.over, trips.is_over) the same section looks
+   back: totals where the countdown was, how long each stay lasted where it
+   stood, no clock, no weather, no flights, all in the album's own colour. #}
 {% set _last = trip.stops[-1] if trip.stops else none %}
-<section class="g-trip" data-trip data-trip-key="{{ trip.key }}" data-depart="{{ trip.depart }}" aria-label="{{ t('trip.status_aria', title=trip.title) }}">
+<section class="g-trip{% if trip.over %} trip--done{% endif %}" data-trip{% if trip.over %} data-over{% endif %} data-trip-key="{{ trip.key }}" data-depart="{{ trip.depart }}" aria-label="{{ t('trip.status_aria', title=trip.title) }}">
 
   <div class="g-trip__now g-panel">
     <header class="g-trip__head">
       <span class="g-kicker"><i class="fa fa-route" aria-hidden="true"></i>{{ t('trip.tag') }}</span>
-      <span class="g-trip__count"><b>{{ trip.stops | length }}</b> {{ t('trip.leg') if trip.stops | length == 1 else t('trip.legs') }}{% if trip.side_trips %} · <b>{{ trip.side_trips | length }}</b> {{ t('trip.side_trips') }}{% endif %}</span>
-      <span class="g-trip__clock" data-trip-clock title="{{ t('trip.jst_title') }}">{{ t('trip.jst_label') }} <b data-trip-time>--:--:--</b> <small>JST</small></span>
+      {% if not trip.over %}<span class="g-trip__count"><b>{{ trip.stops | length }}</b> {{ t('trip.leg') if trip.stops | length == 1 else t('trip.legs') }}{% if trip.side_trips %} · <b>{{ trip.side_trips | length }}</b> {{ t('trip.side_trips') }}{% endif %}</span>
+      <span class="g-trip__clock" data-trip-clock title="{{ t('trip.jst_title') }}">{{ t('trip.jst_label') }} <b data-trip-time>--:--:--</b> <small>JST</small></span>{% endif %}
     </header>
 
+    {% if trip.over %}
+    <div class="g-trip__main">
+      <div class="g-trip__what">
+        <p class="g-trip__phase"><span class="g-trip__beacon" aria-hidden="true"></span>{{ t('trip.over') }}</p>
+        <p class="g-trip__target"><b>{{ trip.depart_h }}{% if _last %} – {{ _last.end_h }}{% endif %}</b></p>
+      </div>
+      <dl class="g-trip__sum">
+        <div><dd>{{ trip.days }}</dd><dt>{{ t('trip.day') if trip.days == 1 else t('trip.days') }}</dt></div>
+        <div><dd>{{ trip.stops | length }}</dd><dt>{{ t('trip.leg') if trip.stops | length == 1 else t('trip.legs') }}</dt></div>
+        {% if trip.side_trips %}<div><dd>{{ trip.side_trips | length }}</dd><dt>{{ t('trip.side_trips') }}</dt></div>{% endif %}
+        {% if trip.count %}<div><dd>{{ trip.count }}</dd><dt>{{ t('unit.image') if trip.count == 1 else t('unit.images') }}</dt></div>{% endif %}
+      </dl>
+    </div>
+    {% else %}
     {# the phase and where it is counting to on the left, the countdown on
        the right: one row, so the panel stays short #}
     <div class="g-trip__main">
@@ -39,6 +57,7 @@
         <span class="g-trip__unit"><b data-cd="s">––</b><small>{{ t('trip.sec') }}</small></span>
       </div>
     </div>
+    {% endif %}
 
     {# The journey: the whole trip, departure to the flight home, one bar.
        Each leg is a segment as long as its stay, each side trip a mark on
@@ -64,23 +83,23 @@
      card is the link into the region album when that album has photos. #}
   <ol class="g-trip__legs" data-trip-timeline>
     {% for s in trip.stops %}
-    <li class="g-leg" data-stop data-start="{{ s.start }}" data-end="{{ s.end }}" data-city="{{ s.city }}"{% if s.jp %} data-city-jp="{{ s.jp }}"{% endif %}>
+    <li class="g-leg{% if trip.over %} is-done{% endif %}" data-stop data-start="{{ s.start }}" data-end="{{ s.end }}" data-city="{{ s.city }}"{% if s.jp %} data-city-jp="{{ s.jp }}"{% endif %}>
       {% if s.href %}<a class="g-leg__in" href="{{ s.href }}">{% else %}<div class="g-leg__in">{% endif %}
         <span class="g-leg__media{% if s.cover %} g-leg__media--photo{% endif %}" aria-hidden="true">
           {% if s.cover %}<img src="{{ media_url('thumb', s.cover) }}" alt="" loading="lazy" decoding="sync">{% elif s.jp %}<span class="g-leg__glyph" lang="ja">{{ s.jp }}</span>{% endif %}
           <span class="g-leg__n">{{ '%02d' | format(loop.index) }}</span>
-          <span class="g-leg__state" data-stop-meta></span>
+          <span class="g-leg__state"{% if trip.over %}>{{ s.days }} {{ t('trip.day') if s.days == 1 else t('trip.days') }}{% else %} data-stop-meta>{% endif %}</span>
         </span>
         <span class="g-leg__body">
           <span class="g-leg__name"><span class="g-leg__dot" aria-hidden="true"></span>{{ s.city }}{% if s.jp %}<span class="g-leg__jp" lang="ja">{{ s.jp }}</span>{% endif %}</span>
           <span class="g-leg__dates"><span>{{ s.start_h }} –</span> <span>{{ s.end_h }}</span></span>
           <span class="g-leg__foot">
-            <span class="g-wx" data-stop-wx hidden>
+            {% if not trip.over %}<span class="g-wx" data-stop-wx hidden>
               <span class="g-wx__ico" data-wx-ico aria-hidden="true"></span>
               <b data-wx-temp></b>
               <span class="g-wx__cond" data-wx-cond></span>
               <span class="g-wx__range" data-wx-range hidden></span>
-            </span>
+            </span>{% endif %}
             <span class="g-leg__count">{% if s.count %}{{ s.count }} {{ t('unit.image') if s.count == 1 else t('unit.images') }}{% endif %}</span>
           </span>
         </span>
@@ -89,9 +108,6 @@
     {% endfor %}
   </ol>
 
-  {# Side trips: excursions from a leg's base, not legs of their own. One
-     row each: the state dot, the place, from where, the dates, the flights,
-     where it stands. #}
   {% if trip.side_trips %}
   {# Side trips: excursions from a leg's base, not legs of their own. A card
      each, smaller than a leg's: the album's cover (or the place's kanji),
@@ -100,17 +116,17 @@
     <h3 class="g-trip__sides-title"><span aria-hidden="true">↗</span> {{ t('trip.side_trips') }} <span class="g-section__n">{{ trip.side_trips | length }}</span></h3>
     <ol class="g-sides">
       {% for s in trip.side_trips %}
-      <li class="g-leg g-leg--side" data-side data-start="{{ s.start }}" data-end="{{ s.end }}" data-city="{{ s.city }}" data-from="{{ s.from }}"{% if s.region %} data-region="{{ s.region }}"{% endif %}{% if s.revisit %} data-revisit{% endif %}>
+      <li class="g-leg g-leg--side{% if trip.over %} is-done{% endif %}" data-side data-start="{{ s.start }}" data-end="{{ s.end }}" data-city="{{ s.city }}" data-from="{{ s.from }}"{% if s.region %} data-region="{{ s.region }}"{% endif %}{% if s.revisit %} data-revisit{% endif %}>
         {% if s.href %}<a class="g-leg__in" href="{{ s.href }}">{% else %}<div class="g-leg__in">{% endif %}
           <span class="g-leg__media{% if s.cover %} g-leg__media--photo{% endif %}" aria-hidden="true">
             {% if s.cover %}<img src="{{ media_url('thumb', s.cover) }}" alt="" loading="lazy" decoding="sync">{% elif s.jp %}<span class="g-leg__glyph" lang="ja">{{ s.jp }}</span>{% endif %}
             <span class="g-leg__n">↗</span>
-            <span class="g-leg__state" data-side-meta></span>
+            <span class="g-leg__state"{% if trip.over %}>{{ s.days }} {{ t('trip.day') if s.days == 1 else t('trip.days') }}{% else %} data-side-meta>{% endif %}</span>
           </span>
           <span class="g-leg__body">
             <span class="g-leg__name"><span class="g-leg__dot" aria-hidden="true"></span>{{ s.city }}{% if s.jp %}<span class="g-leg__jp" lang="ja">{{ s.jp }}</span>{% endif %}</span>
             <span class="g-leg__dates">{{ s.arrive_h }}{% if s.end_h %} – {{ s.end_h }}{% endif %}</span>
-            {% if s.flights %}
+            {% if s.flights and not trip.over %}
             <span class="g-side__flights">{% for f in s.flights %}<span class="g-flight"><b>{{ f.no }}</b> {{ f['from'] }} {{ f.dep }} <span aria-hidden="true">→</span> {{ f.to }} {{ f.arr }}</span>{% endfor %}</span>
             {% endif %}
             <span class="g-leg__foot">

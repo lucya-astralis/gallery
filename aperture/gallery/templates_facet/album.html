@@ -32,6 +32,9 @@
 {% set sort_qs = '' if current_sort == default_sort else ('sort=' ~ current_sort) %}
 {% set col_qs = ('col=' ~ (album | urlencode)) if collection else '' %}
 {% set img_qs = ('?' ~ ([sort_qs, col_qs] | select | join('&'))) if (sort_qs or col_qs) else '' %}
+{# a folder the trip's own cards already lead to is not listed a second time #}
+{% set trip_links = (trip.stops + trip.side_trips) | map(attribute='href') | select | list if trip else [] %}
+{% set folders = [] %}{% for a in sub_albums or [] if '/album/' ~ a.album not in trip_links %}{% set _ = folders.append(a) %}{% endfor %}
 {% set has_side = album_description or (album_stats and album_stats.has) %}
 {# A reel with a description or facts beside it: the old two-column top row,
    reel left, the album's words and figures right (trip albums too; their
@@ -91,7 +94,7 @@
       {% if images or not sub_albums %}<span><b data-count="{{ images | length }}">{{ images | length }}</b> {{ t('unit.image') if images | length == 1 else t('unit.images') }}</span>{% endif %}
       {% if sub_albums %}<span><b data-count="{{ sub_albums | length }}">{{ sub_albums | length }}</b> {{ t('unit.directory') if sub_albums | length == 1 else t('unit.directories') }}</span>{% endif %}
       {% if breadcrumbs | length > 1 %}<span>{{ t('stamp.sub_album') }} · <b>{{ breadcrumbs[-2].name }}</b></span>{% endif %}
-      {% if album_is_showcase %}<span class="g-mark"><i class="fa fa-star" aria-hidden="true"></i> {{ t('stamp.showcase') }}</span>{% endif %}
+      {% if album_is_showcase and not (featured and kicker == t('stamp.showcase_album')) %}<span class="g-mark"><i class="fa fa-star" aria-hidden="true"></i> {{ t('stamp.showcase') }}</span>{% endif %}
       {% if collection %}<span class="g-mark"><i class="fa fa-layer-group" aria-hidden="true"></i> {{ t('stamp.collection') }}</span>{% endif %}
       {% if active_tag %}<span class="g-mark">#{{ active_tag }}</span>{% endif %}
       {% if not featured and album_tags %}{% for tg in album_tags %}<span>#{{ tg }}</span>{% endfor %}{% endif %}
@@ -107,10 +110,10 @@
   <div class="g-album__top{% if not album_description %} g-album__top--facts{% endif %}">{{ side_panels() }}</div>
   {% endif %}
 
-  {% if sub_albums %}
+  {% if folders %}
   <section class="g-section" aria-label="{{ t('aria.folders') }}">
-    <div class="g-section__head" data-reveal><h2 class="g-section__title">{{ t('album.folders') }}</h2><span class="g-section__n">{{ units(sub_albums | length, 'unit.album_one', 'unit.album_many') }}</span></div>
-    <ul class="g-cards">{% for a in sub_albums %}{{ card(a) }}{% endfor %}</ul>
+    <div class="g-section__head" data-reveal><h2 class="g-section__title">{{ t('album.folders') }}</h2><span class="g-section__n">{{ units(folders | length, 'unit.album_one', 'unit.album_many') }}</span></div>
+    <ul class="g-cards">{% for a in folders %}{{ card(a) }}{% endfor %}</ul>
   </section>
   {% endif %}
 

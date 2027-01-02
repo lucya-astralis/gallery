@@ -200,8 +200,12 @@ document.addEventListener('DOMContentLoaded', () => {
     document.fonts?.ready.then(fit);
   }
 
+  // the server says the trip is over (data-over, by Japan's clock); a viewer
+  // further west is then past its end too, whatever their own clock shows
+  const over = 'over' in root.dataset;
+
   function tick() {
-    const now = new Date();
+    const now = over && lastEnd ? new Date(Math.max(Date.now(), +lastEnd + 1000)) : new Date();
 
     // per-stop state + progress fill. Boundaries are start-inclusive /
     // end-exclusive (the last stop includes its end) so a shared travel-day
@@ -310,7 +314,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   root.classList.add('is-live');
   tick();
-  setInterval(tick, 1000);
+  // a trip that is over has nothing left to count: one pass places the bar
+  // and colours the map
+  if (!over) setInterval(tick, 1000);
 
   // ---- current weather per stop (same-origin proxy) ----
   // One fetch per page view against /api/trip-weather (server-cached proxy

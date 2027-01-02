@@ -202,6 +202,9 @@ STRINGS: dict[str, tuple[str, str, str]] = {
     "trip.jst_label": ("Japan time", "Japan-Zeit", "日本時間"),
     "trip.departs_in": ("Departs in", "Abflug in", "出発まで"),
     "trip.days": ("Days", "Tage", "日"),
+    "trip.day": ("Day", "Tag", "日"),
+    # the look back, once the flight home has left
+    "trip.over": ("Trip complete", "Reise beendet", "旅は終了しました"),
     "trip.hrs": ("Hrs", "Std", "時間"),
     "trip.min": ("Min", "Min", "分"),
     "trip.sec": ("Sec", "Sek", "秒"),
